@@ -6,7 +6,7 @@ each weekly slice builds on the same shape.
 
 ## One-line design
 
-**Vercel orchestrates, GitHub Actions executes.** Vercel hosts the UI, the
+**Cloudflare hosts and orchestrates, GitHub Actions executes.** Cloudflare Pages hosts the UI; Workers will host the API/MCP layer; the
 agent graph and the MCP endpoint; anything that needs a real filesystem,
 test runner or git worktree happens in GitHub Actions against a sandbox
 repo. State lives in Postgres, never in a serverless function's memory.
@@ -15,17 +15,18 @@ repo. State lives in Postgres, never in a serverless function's memory.
 
 | Piece | Choice | Why |
 | --- | --- | --- |
-| Web app | Next.js (App Router) + TypeScript + Tailwind on Vercel | Deploy on push, preview per PR, one codebase for UI + API + MCP |
+| Web app | Next.js (App Router) + TypeScript + Tailwind, static export on Cloudflare Pages | Free tier, unlimited static requests, deploy on push, preview per PR |
+| API / MCP | Cloudflare Workers (Week 3) | Orchestration only; heavy agent work is queued to GitHub Actions |
 | Streaming UI | Vercel AI SDK | Streams agent status/tool calls into React without hand-rolled SSE plumbing |
 | Agent orchestration | LangGraph.js | Stateful graph, checkpoints, `interrupt()` for human clarifying answers |
 | Tool surface | MCP server at `/api/mcp` (mcp-handler, Streamable HTTP) | Copilot/Claude/your agent can drive a match; tools are inspectable |
-| State | Postgres (Neon via Vercel Marketplace) | Runs, events, traces, scores, traceability matrix |
+| State | Postgres (Neon) or Cloudflare D1 | Runs, events, traces, scores, traceability matrix |
 | Queue / limits | Upstash Redis + QStash | Rate limiting, per-run budget counters, queued agent steps |
 | Execution | GitHub Actions on a sandbox repo | Applies builder diffs in isolation, runs tests, opens the PR |
 | Traces | Langfuse (or LangSmith) | Per-step prompts, tool calls, tokens, cost — linked from each replay |
 | Evals | Golden spec set + CI gate | Coverage and cost-per-run must not regress silently |
 
-## Vercel constraints that shape the design
+## Hosting constraints that shape the design
 
 - **Functions are stateless and time-capped.** A whole match never runs in
   one request. Each agent step is its own queued job; the UI polls/subscribes

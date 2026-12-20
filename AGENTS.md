@@ -8,7 +8,7 @@ Agent Arena: a spec-driven AI software team you can watch. A Markdown spec goes 
 
 ## Stack
 
-- **Next.js (App Router) + TypeScript + Tailwind CSS**, deployed on Vercel. Source in `src/`.
+- **Next.js (App Router) + TypeScript + Tailwind CSS**, static-exported to Cloudflare Pages (API/MCP on Cloudflare Workers from Week 3). Source in `src/`.
 - **Vercel AI SDK** for streaming agent UI; **LangGraph.js** for agent orchestration (Week 2+).
 - **MCP server** inside the same app at `src/app/api/mcp/route.ts` (Week 3+), Streamable HTTP.
 - **Postgres (Neon)** for runs/events/traces/scores; **Upstash** for rate limiting and queues (Week 1+).
@@ -25,7 +25,7 @@ Arena specs are Markdown with YAML front-matter — `title`, `acceptance_criteri
 3. **Synthetic specs and sandbox repos only.** No employer-internal code, tickets, data or credentials — ever, in specs, fixtures, prompts or screenshots.
 4. **Honest failure replay.** Replays show failures, drift and retries as they happened. Never edit a recorded run to look cleaner; a caught failure is a feature.
 5. **Coverage is computed, not claimed.** Requirement coverage comes from the traceability matrix (requirement → criterion → change → test). Never let an agent self-report a score.
-6. **Secrets stay out of the repo.** Model/API keys come from environment variables (Vercel env settings locally via `.env.local`, which is gitignored). Never commit keys, tokens or `.env*` files.
+6. **Secrets stay out of the repo.** Model/API keys come from environment variables (Cloudflare env settings; locally via `.env.local`, which is gitignored). Never commit keys, tokens or `.env*` files.
 7. **Public-demo safety.** Anonymous users get seeded specs, rate limits and a cheap model. No arbitrary repo access without GitHub OAuth sign-in.
 8. **No fake claims.** README/landing copy must match what actually works today. Label planned features as planned with their week.
 

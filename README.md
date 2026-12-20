@@ -22,13 +22,13 @@ Scope is deliberately honest: small, well-specified tasks in a sandbox repo, syn
 
 ## Architecture sketch
 
-**Vercel orchestrates, GitHub Actions executes.**
+**Cloudflare hosts and orchestrates, GitHub Actions executes.**
 
-- **Next.js + TypeScript on Vercel** — arena board, replay, scoreboard; deploys on git push, preview URL per PR.
+- **Next.js + TypeScript on Cloudflare Pages** (static export) — arena board, replay, scoreboard; deploys on git push, preview URL per PR. Dynamic API/MCP routes land on **Cloudflare Workers** in Week 3.
 - **Vercel AI SDK** streams agent status and tool calls into the UI; **LangGraph.js** runs the agent graph with checkpoints and human-in-the-loop interrupts for clarifying questions.
 - **MCP server in the same app** (`/api/mcp`, Streamable HTTP) exposing arena tools so Copilot/Claude can drive a match.
 - **Postgres (Neon)** for runs, events, traces and scores; **Upstash** for rate limiting and queueing. Each agent step is its own queued job — a whole match never runs inside one serverless request.
-- Builders propose diffs; a **GitHub Action** applies them in isolation, runs tests and opens the PR. Nothing executes on Vercel's filesystem.
+- Builders propose diffs; a **GitHub Action** applies them in isolation, runs tests and opens the PR. Nothing executes on the host's filesystem.
 
 Details: [`docs/architecture.md`](docs/architecture.md).
 
@@ -62,11 +62,13 @@ Open [http://localhost:3000](http://localhost:3000). Production build: `npm run 
 
 No API keys are needed for the landing page. When the arena runtime lands, model keys will be read from environment variables only — never committed.
 
-## Deploy on Vercel
+## Deploy on Cloudflare Pages (free)
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Iconicrow/agent-arena)
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com) go to **Workers & Pages → Create → Pages → Import an existing Git repository** and pick `Iconicrow/agent-arena`.
+2. Build settings: framework preset **Next.js (Static HTML Export)**, build command `npm run build`, build output directory `out`.
+3. Deploy — you get an `agent-arena.pages.dev` URL. Every push to `main` then ships to production and every PR gets a preview URL.
 
-Or manually: import this repository in Vercel, keep the default Next.js settings (root directory = repo root), and deploy. Every push to `main` then ships to production and every PR gets a preview URL.
+No environment variables are needed for Week 0. The site is a static export (`output: "export"` in `next.config.ts`); Week 3's API/MCP endpoint runs on Cloudflare Workers alongside it.
 
 ## Cost guardrails
 
