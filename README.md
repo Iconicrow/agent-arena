@@ -64,9 +64,9 @@ No API keys are needed for the landing page. When the arena runtime lands, model
 
 ## Deploy on Cloudflare Pages (free)
 
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com) go to **Workers & Pages → Create → Pages → Import an existing Git repository** and pick `Iconicrow/agent-arena`.
-2. Build settings: framework preset **Next.js (Static HTML Export)**, build command `npm run build`, build output directory `out`.
-3. Deploy — you get an `agent-arena.pages.dev` URL. Every push to `main` then ships to production and every PR gets a preview URL.
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com) go to **Workers & Pages → Create → Import a repository** and pick `Iconicrow/agent-arena`.
+2. Build command `npm run build`, deploy command `npx wrangler deploy`. The committed `wrangler.jsonc` serves the static export in `out/` as Workers static assets — no OpenNext adapter needed.
+3. Deploy — you get an `agent-arena.<your-subdomain>.workers.dev` URL. Every push to `main` then ships to production.
 
 No environment variables are needed for Week 0. The site is a static export (`output: "export"` in `next.config.ts`); Week 3's API/MCP endpoint runs on Cloudflare Workers alongside it.
 

@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agent-arena",
+  "compatibility_date": "2026-12-16",
+  // Static site: serve the Next.js static export in ./out.
+  // No Worker script yet — API/MCP routes arrive in Week 3.
+  "assets": {
+    "directory": "./out"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
