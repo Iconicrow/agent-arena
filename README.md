@@ -2,6 +2,8 @@
 
 **Give a product spec to a visible AI software team; watch them clarify, design, build, test and review it — and get a real pull request plus a replay that shows requirement coverage, cost and every decision.**
 
+> **Live:** https://agent-arena.manishboya01.workers.dev
+>
 > **Status: Week 0 scaffold.** This repo currently contains the landing page, the spec format and example specs. The arena runtime lands over Weeks 1–4 (see roadmap). Nothing here claims to work before it does — failures will be shown honestly in every replay, because a caught spec-drift plus a fix is a better demo than a flawless fake run.
 
 ## The 60-second demo (what we're building towards)
