@@ -1,0 +1,108 @@
+# Agent Arena architecture
+
+Status: Week 0 design. The landing page is live code; everything below the
+event schema lands across Weeks 1–3. This document records the decisions so
+each weekly slice builds on the same shape.
+
+## One-line design
+
+**Vercel orchestrates, GitHub Actions executes.** Vercel hosts the UI, the
+agent graph and the MCP endpoint; anything that needs a real filesystem,
+test runner or git worktree happens in GitHub Actions against a sandbox
+repo. State lives in Postgres, never in a serverless function's memory.
+
+## Components
+
+| Piece | Choice | Why |
+| --- | --- | --- |
+| Web app | Next.js (App Router) + TypeScript + Tailwind on Vercel | Deploy on push, preview per PR, one codebase for UI + API + MCP |
+| Streaming UI | Vercel AI SDK | Streams agent status/tool calls into React without hand-rolled SSE plumbing |
+| Agent orchestration | LangGraph.js | Stateful graph, checkpoints, `interrupt()` for human clarifying answers |
+| Tool surface | MCP server at `/api/mcp` (mcp-handler, Streamable HTTP) | Copilot/Claude/your agent can drive a match; tools are inspectable |
+| State | Postgres (Neon via Vercel Marketplace) | Runs, events, traces, scores, traceability matrix |
+| Queue / limits | Upstash Redis + QStash | Rate limiting, per-run budget counters, queued agent steps |
+| Execution | GitHub Actions on a sandbox repo | Applies builder diffs in isolation, runs tests, opens the PR |
+| Traces | Langfuse (or LangSmith) | Per-step prompts, tool calls, tokens, cost — linked from each replay |
+| Evals | Golden spec set + CI gate | Coverage and cost-per-run must not regress silently |
+
+## Vercel constraints that shape the design
+
+- **Functions are stateless and time-capped.** A whole match never runs in
+  one request. Each agent step is its own queued job; the UI polls/subscribes
+  to events from Postgres.
+- **No persistent filesystem.** Builders propose diffs as data; a GitHub
+  Action materialises them in a worktree, tests them and opens the PR.
+- **Public demo safety.** Anonymous = seeded specs, IP rate limit, cheap
+  model, hard per-run budget cap, daily spend ceiling with a graceful
+  “demo paused” state. Arbitrary repos require GitHub OAuth.
+
+## Match flow
+
+```text
+spec (Markdown + YAML front-matter)
+  → Product      clarifies ambiguities (human-in-the-loop interrupt)
+  → Architect    design + traceability matrix (criterion → change → test)
+  → Builders ×2  parallel diffs against the sandbox repo
+  → GitHub Action applies diff, runs tests, opens PR (no auto-merge)
+  → Tester/Reviewer  adversarial cases from criteria; drift check vs non-goals
+  → Referee      coverage from matrix + tests + tokens/cost + latency
+  → Replay       shareable timeline: every event, prompt, tool call, score
+```
+
+## Event schema
+
+Every agent step emits one structured event. The replay, scoreboard and
+evals are all views over this stream — observability from day one, not
+bolted on.
+
+```ts
+type ArenaEvent = {
+  runId: string;
+  seq: number;              // monotonic within a run
+  ts: string;               // ISO timestamp
+  agent: "product" | "architect" | "builder" | "tester" | "referee" | "human";
+  action: string;           // e.g. "clarify", "design", "edit", "test", "score"
+  summary: string;          // one human-readable line for the timeline
+  tool?: string;            // tool/MCP call name, when applicable
+  artefactUrl?: string;     // diff, PR, trace or file this event produced
+  tokens?: { input: number; output: number };
+  costUsd?: number;
+  latencyMs?: number;
+  criterionIds?: string[];  // acceptance criteria this event traces to
+};
+```
+
+Failures are events too: a failed test, a caught drift, a budget-cap stop.
+Replays never edit them out.
+
+## MCP endpoint plan (Week 3)
+
+`src/app/api/mcp/route.ts` via `mcp-handler`, Streamable HTTP, so clients
+connect to `https://<deployment>/api/mcp`. Initial tools:
+
+- `list_specs` — the seeded spec catalogue
+- `run_arena` — start a match from a spec id (budget-capped, rate-limited)
+- `get_replay` — events + scoreboard for a run
+- `get_scoreboard` — coverage, tests, cost, latency for a run
+
+Tested with MCP Inspector; demoed driving a match from Copilot/Claude.
+
+## Eval plan (Week 3)
+
+- Golden set of 8–12 specs, including the three in `specs/examples/`
+  (clean, ambiguous, seeded drift) plus generated variants.
+- Per spec, expected behaviour: clarifying questions asked (ambiguous),
+  drift caught (seeded), criteria covered (clean).
+- CI runs the set on changes to agents/prompts; gates on coverage and
+  cost-per-run. Results table is published in the README and updated by CI,
+  not by hand.
+- A regression is explained in the PR or fixed — gates are never quietly
+  weakened.
+
+## Cost guardrails
+
+- Hard per-run token/cost cap enforced in the harness, checked before each
+  model call, not after.
+- Cheaper model for referee/judge steps; cache spec analysis across steps.
+- Daily spend ceiling for the public demo; BYOK for signed-in real runs.
+- Cost-per-run is displayed on every replay — it's a feature, not a leak.
