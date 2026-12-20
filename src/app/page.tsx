@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const agents = [
   {
     name: "Product",
@@ -41,13 +43,13 @@ const roadmap = [
     week: "Week 0",
     title: "Foundations",
     detail: "Repo, spec format, example specs, and this landing page — live before the product exists.",
-    status: "You are here",
+    status: "Done",
   },
   {
     week: "Week 1",
     title: "The show before the brains",
     detail: "Event schema, arena board and timeline UI replaying a recorded run. Shareable replay links ship first.",
-    status: "Next",
+    status: "Live — watch it",
   },
   {
     week: "Week 2",
@@ -86,7 +88,7 @@ export default function Home() {
           </span>
           <span className="font-semibold tracking-tight">Agent Arena</span>
           <span className="hidden rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-xs text-zinc-400 sm:inline">
-            Week 0 scaffold · building in public
+            Week 1 replay live · building in public
           </span>
         </div>
         <a
@@ -119,9 +121,15 @@ export default function Home() {
             replay showing requirement coverage, cost and every decision they made.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/arena"
+              className="rounded-full bg-violet-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-violet-400"
+            >
+              ▶ Watch a recorded match
+            </Link>
             <a
               href="#how-it-works"
-              className="rounded-full bg-violet-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-violet-400"
+              className="rounded-full border border-zinc-800 bg-zinc-900 px-6 py-3 text-sm font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white"
             >
               See how a match works
             </a>
@@ -256,7 +264,7 @@ isolation, not just the happy path.`}
           Built in public, week by week
         </h2>
         <p className="mt-3 max-w-2xl text-zinc-400">
-          This page is Week 0. The arena itself lands over the next four weeks —
+          Weeks 0–1 are live: foundations plus the arena board replaying a recorded match. The live-agent runtime lands over the next three weeks —
           each week ends with something you can click, not a promise.
         </p>
         <ol className="mt-10 space-y-3">
@@ -274,7 +282,7 @@ isolation, not just the happy path.`}
               </div>
               <span
                 className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs ${
-                  step.status === "You are here"
+                  step.status.startsWith("Live") || step.status === "Done"
                     ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-300"
                     : "border-zinc-800 text-zinc-500"
                 }`}

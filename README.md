@@ -4,7 +4,7 @@
 
 > **Live:** https://agent-arena.manishboya01.workers.dev
 >
-> **Status: Week 0 scaffold.** This repo currently contains the landing page, the spec format and example specs. The arena runtime lands over Weeks 1–4 (see roadmap). Nothing here claims to work before it does — failures will be shown honestly in every replay, because a caught spec-drift plus a fix is a better demo than a flawless fake run.
+> **Status: Week 1 — arena board + replay live.** [Watch the recorded match](https://agent-arena.manishboya01.workers.dev/arena): agent cards, event timeline, playback/scrub controls, shareable step links (`/arena#step=12`) and a scoreboard computed from the event stream. **Honesty note:** Week 1 replays a *recorded demo run* (a fixture in `src/lib/recorded-run.ts`) — no live agents yet; the real LangGraph runtime lands in Week 2. The repo also contains the landing page, spec format and example specs. Nothing here claims to work before it does — failures will be shown honestly in every replay, because a caught spec-drift plus a fix is a better demo than a flawless fake run.
 
 ## The 60-second demo (what we're building towards)
 
@@ -39,7 +39,7 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 | Week | Milestone |
 | --- | --- |
 | **0 — Foundations** ✅ | Public repo, `AGENTS.md`, spec format + 3 example specs, landing page |
-| **1 — The show before the brains** | Event schema, arena board + timeline UI replaying a recorded run; shareable replay links |
+| **1 — The show before the brains** ✅ | Event schema, arena board + timeline UI replaying a recorded run; shareable replay links |
 | **2 — One real agent, end to end** | LangGraph flow (clarify → design → build → test → referee), diff → GitHub Action → tests → PR, computed coverage |
 | **3 — MCP + evals** | `/api/mcp` endpoint (`run_arena`, `get_replay`, `get_scoreboard`, `list_specs`); golden-spec eval suite gated in CI; traces linked from replays |
 | **4 — Launch** | 60-second demo, architecture diagram, published eval results + cost-per-run; then a weekly lab rhythm of small AI experiments |
@@ -62,7 +62,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Production build: `npm run build && npm start`. Lint: `npm run lint`.
 
-No API keys are needed for the landing page. When the arena runtime lands, model keys will be read from environment variables only — never committed.
+No API keys are needed for the landing page or the recorded replay at `/arena`. When the arena runtime lands, model keys will be read from environment variables only — never committed.
 
 ## Deploy on Cloudflare Pages (free)
 
@@ -70,7 +70,7 @@ No API keys are needed for the landing page. When the arena runtime lands, model
 2. Build command `npm run build`, deploy command `npx wrangler deploy`. The committed `wrangler.jsonc` serves the static export in `out/` as Workers static assets — no OpenNext adapter needed.
 3. Deploy — you get an `agent-arena.<your-subdomain>.workers.dev` URL. Every push to `main` then ships to production.
 
-No environment variables are needed for Week 0. The site is a static export (`output: "export"` in `next.config.ts`); Week 3's API/MCP endpoint runs on Cloudflare Workers alongside it.
+No environment variables are needed for Weeks 0–1. The site is a static export (`output: "export"` in `next.config.ts`); Week 3's API/MCP endpoint runs on Cloudflare Workers alongside it.
 
 ## Cost guardrails
 

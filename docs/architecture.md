@@ -1,7 +1,8 @@
 # Agent Arena architecture
 
-Status: Week 0 design. The landing page is live code; everything below the
-event schema lands across Weeks 1–3. This document records the decisions so
+Status: Week 1 shipped. The landing page and the arena board/replay (`/arena`,
+recorded demo run over the event schema in `src/lib/events.ts`) are live code;
+live agents, MCP and evals land across Weeks 2–3. This document records the decisions so
 each weekly slice builds on the same shape.
 
 ## One-line design
@@ -56,22 +57,35 @@ Every agent step emits one structured event. The replay, scoreboard and
 evals are all views over this stream — observability from day one, not
 bolted on.
 
+Implemented in `src/lib/events.ts` (Week 1):
+
 ```ts
+type AgentRole = "product" | "architect" | "builder-1" | "builder-2"
+  | "tester-reviewer" | "referee" | "human";
+type EventKind = "clarify" | "human-answer" | "design" | "build"
+  | "test" | "review" | "score";
+
 type ArenaEvent = {
-  runId: string;
-  seq: number;              // monotonic within a run
-  ts: string;               // ISO timestamp
-  agent: "product" | "architect" | "builder" | "tester" | "referee" | "human";
-  action: string;           // e.g. "clarify", "design", "edit", "test", "score"
-  summary: string;          // one human-readable line for the timeline
-  tool?: string;            // tool/MCP call name, when applicable
-  artefactUrl?: string;     // diff, PR, trace or file this event produced
+  id: string; seq: number;            // monotonic within a run
+  agent: AgentRole; kind: EventKind;
+  offsetMs: number;                    // ms from run start
+  title: string; detail: string;
+  toolCalls?: { name: string; detail: string }[];
+  files?: string[];
   tokens?: { input: number; output: number };
-  costUsd?: number;
-  latencyMs?: number;
-  criterionIds?: string[];  // acceptance criteria this event traces to
+  costUsd?: number; latencyMs?: number;
+  artefacts?: { label: string; href?: string }[];
+  requirementRefs?: string[];          // criterion ids, e.g. "R1"
+  tests?: { passed: number; failed: number; total: number };
+  flagged?: boolean;                   // caught failure / drift
 };
 ```
+
+A run (`ArenaRun`) carries its spec, budget cap, traceability matrix
+(requirements with `coveredAtSeq`) and events. `computeScoreboard(run, uptoSeq)`
+derives coverage, tests, tokens, cost and latency from the events up to any
+replay step — totals are never hardcoded. Week 1's run is a recorded fixture
+(`src/lib/recorded-run.ts`), labelled as such in the UI.
 
 Failures are events too: a failed test, a caught drift, a budget-cap stop.
 Replays never edit them out.
