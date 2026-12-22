@@ -4,7 +4,23 @@
 
 > **Live:** https://agent-arena.manishboya01.workers.dev
 >
-> **Status: Week 1 — arena board + replay live.** [Watch the recorded match](https://agent-arena.manishboya01.workers.dev/arena): agent cards, event timeline, playback/scrub controls, shareable step links (`/arena#step=12`) and a scoreboard computed from the event stream. **Honesty note:** Week 1 replays a *recorded demo run* (a fixture in `src/lib/recorded-run.ts`) — no live agents yet; the real LangGraph runtime lands in Week 2. The repo also contains the landing page, spec format and example specs. Nothing here claims to work before it does — failures will be shown honestly in every replay, because a caught spec-drift plus a fix is a better demo than a flawless fake run.
+> **Status: Week 2 — real LangGraph match runtime built.** The [arena board](https://agent-arena.manishboya01.workers.dev/arena) now has two clearly labelled matches: the Week 1 **recorded** replay (`/arena#step=12`) and a **real** LangGraph match tab (`/arena#run=real&step=1`). The agent team (Product → Architect → Builder → Tester → Reviewer → Referee) is implemented in [`arena_agent/`](arena_agent/) as a LangGraph graph, runs in GitHub Actions, writes only to the allowlisted sandbox in `arena-target/`, runs its real test suite, and opens a pull request at the human gate — never auto-merged. **Honesty note:** the runtime is built and offline-tested (fake chat model, 11 tests); the first live run happens when the maintainer adds a provider key secret and triggers the workflow — until then the Real tab says "no real match has run yet" instead of faking one.
+
+## Run a real match (customisable provider)
+
+The provider is configuration, not code. Defaults to OpenAI; switch by changing settings only:
+
+| Provider | `ARENA_PROVIDER` | Default model (`ARENA_MODEL` to override) | Secret to add |
+| --- | --- | --- | --- |
+| OpenAI | `openai` | `gpt-4o-mini` | `OPENAI_API_KEY` |
+| Anthropic | `anthropic` | `claude-haiku-4-5` | `ANTHROPIC_API_KEY` |
+| Google Gemini | `gemini` | `gemini-2.5-flash` | `GOOGLE_API_KEY` |
+
+1. Repo **Settings → Secrets and variables → Actions**: add the secret for your provider (e.g. `OPENAI_API_KEY`). Optionally add variables `ARENA_PROVIDER` / `ARENA_MODEL` to change the defaults permanently.
+2. **Actions → "Agent Arena — real LangGraph match" → Run workflow** (provider/model inputs override the variables for that run).
+3. The workflow runs the match, commits the sandbox code + `arena-runs/latest.json` on an `arena/run-<id>` branch, and opens a PR with the trace, test result and estimated cost. The live board reads the run back from that PR branch and links the PR.
+
+Why GitHub Actions secrets and not Cloudflare? The site is a static export — a key shipped to it would leak to every visitor. Actions is the executor (see architecture), so the key lives there; Cloudflare only serves the board. Per-run caps are enforced in code: max 8 model calls, 60k tokens, $0.50 estimated cost (`ARENA_BUDGET_USD`).
 
 ## The 60-second demo (what we're building towards)
 
@@ -27,7 +43,7 @@ Scope is deliberately honest: small, well-specified tasks in a sandbox repo, syn
 **Cloudflare hosts and orchestrates, GitHub Actions executes.**
 
 - **Next.js + TypeScript on Cloudflare Pages** (static export) — arena board, replay, scoreboard; deploys on git push, preview URL per PR. Dynamic API/MCP routes land on **Cloudflare Workers** in Week 3.
-- **Vercel AI SDK** streams agent status and tool calls into the UI; **LangGraph.js** runs the agent graph with checkpoints and human-in-the-loop interrupts for clarifying questions.
+- **LangGraph (Python)** runs the agent graph in GitHub Actions (`arena_agent/`); the board reads the finished run back from the match PR branch. Provider is env-configured (OpenAI default; Anthropic/Gemini by settings change).
 - **MCP server in the same app** (`/api/mcp`, Streamable HTTP) exposing arena tools so Copilot/Claude can drive a match.
 - **Postgres (Neon)** for runs, events, traces and scores; **Upstash** for rate limiting and queueing. Each agent step is its own queued job — a whole match never runs inside one serverless request.
 - Builders propose diffs; a **GitHub Action** applies them in isolation, runs tests and opens the PR. Nothing executes on the host's filesystem.
@@ -40,7 +56,7 @@ Details: [`docs/architecture.md`](docs/architecture.md).
 | --- | --- |
 | **0 — Foundations** ✅ | Public repo, `AGENTS.md`, spec format + 3 example specs, landing page |
 | **1 — The show before the brains** ✅ | Event schema, arena board + timeline UI replaying a recorded run; shareable replay links |
-| **2 — One real agent, end to end** | LangGraph flow (clarify → design → build → test → referee), diff → GitHub Action → tests → PR, computed coverage |
+| **2 — One real agent, end to end** 🔨 | LangGraph flow (clarify → design → build → test → referee), customisable provider (OpenAI/Anthropic/Gemini), GitHub Action → real tests → PR, computed coverage. Built + offline-tested; first live run pending provider key secret |
 | **3 — MCP + evals** | `/api/mcp` endpoint (`run_arena`, `get_replay`, `get_scoreboard`, `list_specs`); golden-spec eval suite gated in CI; traces linked from replays |
 | **4 — Launch** | 60-second demo, architecture diagram, published eval results + cost-per-run; then a weekly lab rhythm of small AI experiments |
 
@@ -62,7 +78,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Production build: `npm run build && npm start`. Lint: `npm run lint`.
 
-No API keys are needed for the landing page or the recorded replay at `/arena`. When the arena runtime lands, model keys will be read from environment variables only — never committed.
+No API keys are needed for the landing page or the recorded replay at `/arena`. Real matches read the provider key from GitHub Actions secrets only — never committed, never shipped to the static site.
 
 ## Deploy on Cloudflare Pages (free)
 
@@ -70,7 +86,7 @@ No API keys are needed for the landing page or the recorded replay at `/arena`. 
 2. Build command `npm run build`, deploy command `npx wrangler deploy`. The committed `wrangler.jsonc` serves the static export in `out/` as Workers static assets — no OpenNext adapter needed.
 3. Deploy — you get an `agent-arena.<your-subdomain>.workers.dev` URL. Every push to `main` then ships to production.
 
-No environment variables are needed for Weeks 0–1. The site is a static export (`output: "export"` in `next.config.ts`); Week 3's API/MCP endpoint runs on Cloudflare Workers alongside it.
+No Cloudflare environment variables are needed: the site is a static export (`output: "export"` in `next.config.ts`) and holds no secrets. Model keys live in GitHub Actions secrets (see "Run a real match" above).
 
 ## Cost guardrails
 

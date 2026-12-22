@@ -13,8 +13,9 @@ export const recordedRun: ArenaRun = {
   id: "recorded-rate-limiting-01",
   specPath: "specs/examples/01-rate-limiting.md",
   specTitle: "Rate-limit the public API",
+  kind: "recorded",
   recorded: true,
-  recordedNote:
+  note:
     "Recorded demo run — a fixture replaying how a match flows. Live agents land in Week 2; nothing here ran against a real model or repo.",
   budgetCapUsd: 0.5,
   requirements: [

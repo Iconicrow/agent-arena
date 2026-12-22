@@ -9,9 +9,10 @@ import {
   type ArenaEvent,
 } from "@/lib/events";
 import { recordedRun } from "@/lib/recorded-run";
+import { fetchLatestRealRun } from "@/lib/real-run";
+import type { ArenaRun } from "@/lib/events";
 
-const run = recordedRun;
-const totalSteps = run.events.length;
+type RunMode = "recorded" | "real";
 const STEP_MS = 1800;
 
 const AGENTS: { role: AgentRole; blurb: string; accent: string }[] = [
@@ -29,7 +30,7 @@ function formatMs(ms: number): string {
   return `${(ms / 1000).toFixed(1)}s`;
 }
 
-function agentStatus(role: AgentRole, step: number): string {
+function agentStatus(run: ArenaRun, role: AgentRole, step: number): string {
   const mine = run.events.filter((e) => e.agent === role);
   const played = mine.filter((e) => e.seq <= step);
   if (played.length === 0) return "waiting";
@@ -43,26 +44,75 @@ export default function ArenaPage() {
   const [speed, setSpeed] = useState(1);
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [mode, setMode] = useState<RunMode>("recorded");
+  const [realRun, setRealRun] = useState<ArenaRun | null>(null);
+  const [realState, setRealState] = useState<"idle" | "loading" | "none" | "ready">("idle");
+  const run = mode === "real" && realRun ? realRun : recordedRun;
+  const totalSteps = run.events.length;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Restore step from a shared link: /arena#step=12
   // (external system = URL hash; runs once after mount)
+  const loadReal = useCallback(async () => {
+    setRealState("loading");
+    try {
+      const fetched = await fetchLatestRealRun();
+      if (fetched) {
+        setRealRun(fetched);
+        setRealState("ready");
+        return fetched;
+      }
+    } catch {
+      // fall through to the honest empty state
+    }
+    setRealState("none");
+    return null;
+  }, []);
+
   useEffect(() => {
-    const match = window.location.hash.match(/step=(\d+)/);
-    if (match) {
-      const n = Math.min(totalSteps, Math.max(0, parseInt(match[1], 10)));
+    const hash = window.location.hash;
+    const stepMatch = hash.match(/step=(\d+)/);
+    const wantsReal = /run=real/.test(hash);
+    if (wantsReal) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
+      setMode("real");
+      void loadReal().then((fetched) => {
+        if (fetched && stepMatch) {
+          const n = Math.min(fetched.events.length, Math.max(0, parseInt(stepMatch[1], 10)));
+          setStep(n);
+          if (n > 0) setSelectedSeq(n);
+        }
+      });
+    } else if (stepMatch) {
+      const n = Math.min(recordedRun.events.length, Math.max(0, parseInt(stepMatch[1], 10)));
       setStep(n);
       if (n > 0) setSelectedSeq(n);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const goTo = useCallback((n: number) => {
-    const clamped = Math.min(totalSteps, Math.max(0, n));
-    setStep(clamped);
-    setSelectedSeq(clamped > 0 ? clamped : null);
-    window.history.replaceState(null, "", `#step=${clamped}`);
-  }, []);
+  const goTo = useCallback(
+    (n: number) => {
+      const clamped = Math.min(totalSteps, Math.max(0, n));
+      setStep(clamped);
+      setSelectedSeq(clamped > 0 ? clamped : null);
+      window.history.replaceState(
+        null,
+        "",
+        mode === "real" ? `#run=real&step=${clamped}` : `#step=${clamped}`,
+      );
+    },
+    [mode, totalSteps],
+  );
+
+  const switchMode = (next: RunMode) => {
+    setPlaying(false);
+    setMode(next);
+    setStep(0);
+    setSelectedSeq(null);
+    window.history.replaceState(null, "", next === "real" ? "#run=real&step=0" : "#step=0");
+    if (next === "real" && realState === "idle") void loadReal();
+  };
 
   useEffect(() => {
     if (!playing) return;
@@ -75,15 +125,15 @@ export default function ArenaPage() {
     return () => {
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [playing, step, speed, goTo]);
+  }, [playing, step, speed, goTo, totalSteps]);
 
-  const score = useMemo(() => computeScoreboard(run, step), [step]);
+  const score = useMemo(() => computeScoreboard(run, step), [run, step]);
   const current: ArenaEvent | null = step > 0 ? run.events[step - 1] : null;
   const selected: ArenaEvent | null =
     selectedSeq !== null ? run.events[selectedSeq - 1] : current;
 
   const copyLink = async () => {
-    const url = `${window.location.origin}${window.location.pathname}#step=${step}`;
+    const url = `${window.location.origin}${window.location.pathname}${mode === "real" ? `#run=real&step=${step}` : `#step=${step}`}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -114,9 +164,64 @@ export default function ArenaPage() {
       </header>
 
       <section className="mx-auto w-full max-w-6xl px-6 pb-16">
-        <p className="font-mono text-xs tracking-[0.25em] text-violet-300 uppercase">
-          Recorded match · Week 1 replay
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="font-mono text-xs tracking-[0.25em] text-violet-300 uppercase">
+            {mode === "real"
+              ? "Real LangGraph match · Week 2"
+              : "Recorded match · Week 1 replay"}
+          </p>
+          <div className="flex rounded-full border border-zinc-800 bg-zinc-900 p-1" role="tablist" aria-label="Choose match">
+            {(
+              [
+                ["recorded", "Recorded match"],
+                ["real", "Real LangGraph match"],
+              ] as [RunMode, string][]
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={mode === value}
+                onClick={() => switchMode(value)}
+                className={`rounded-full px-4 py-1.5 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-violet-400 ${
+                  mode === value ? "bg-violet-500 text-white" : "text-zinc-300 hover:text-white"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {mode === "real" && realRun?.prUrl && (
+            <a
+              href={realRun.prUrl}
+              className="rounded-full border border-emerald-300/40 bg-emerald-300/10 px-4 py-1.5 text-sm font-medium text-emerald-200 transition hover:border-emerald-300"
+            >
+              Pull request from this run ↗
+            </a>
+          )}
+        </div>
+        {mode === "real" && realState !== "ready" && (
+          <div className="mt-6 rounded-2xl border border-dashed border-zinc-700 bg-zinc-900/60 p-5 text-sm leading-relaxed text-zinc-300">
+            {realState === "loading" ? (
+              <p>Looking for the latest real match on GitHub…</p>
+            ) : (
+              <>
+                <p className="font-semibold text-zinc-100">No real match has run yet — honestly.</p>
+                <p className="mt-2 text-zinc-400">
+                  The LangGraph team is built and tested; it runs in GitHub Actions
+                  (provider customisable: OpenAI, Anthropic or Gemini) and opens a
+                  pull request from its own branch. Add the provider key as a
+                  GitHub Actions secret, trigger the{" "}
+                  <a className="text-violet-300 underline-offset-4 hover:underline" href="https://github.com/Iconicrow/agent-arena/actions/workflows/arena-match.yml">
+                    arena-match workflow
+                  </a>
+                  , and this tab will show that real run — labelled REAL, next to
+                  the recorded replay, which stays available above.
+                </p>
+              </>
+            )}
+          </div>
+        )}
         <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
           {run.specTitle}
         </h1>
@@ -128,9 +233,11 @@ export default function ArenaPage() {
           >
             {run.specPath}
           </a>
-          . {run.recordedNote}
+          . {run.note}
         </p>
 
+        {!(mode === "real" && !realRun) && (
+          <>
         {/* Scoreboard */}
         <dl
           aria-label="Scoreboard"
@@ -227,7 +334,7 @@ export default function ArenaPage() {
         {/* Agent board */}
         <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {AGENTS.map(({ role, blurb, accent }) => {
-            const status = agentStatus(role, step);
+            const status = agentStatus(run, role, step);
             const acting = current?.agent === role;
             return (
               <article
@@ -392,15 +499,16 @@ export default function ArenaPage() {
               <>
                 <h2 className="text-lg font-semibold">Press play</h2>
                 <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-                  Sixteen recorded steps: two clarifying questions, a design with a
-                  traceability matrix, two builders, adversarial tests, one caught
-                  spec drift, and a computed scoreboard. Scrub, step, or click any
-                  event to inspect it — then copy a link straight to that step.
+                  {mode === "real"
+                    ? "A real LangGraph match: clarify, design, build, real tests, review and a computed scoreboard — ending at the human gate with its pull request. Scrub, step, or click any event to inspect it."
+                    : "Sixteen recorded steps: two clarifying questions, a design with a traceability matrix, two builders, adversarial tests, one caught spec drift, and a computed scoreboard. Scrub, step, or click any event to inspect it — then copy a link straight to that step."}
                 </p>
               </>
             )}
           </div>
         </div>
+          </>
+        )}
       </section>
     </main>
   );

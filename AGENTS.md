@@ -9,7 +9,7 @@ Agent Arena: a spec-driven AI software team you can watch. A Markdown spec goes 
 ## Stack
 
 - **Next.js (App Router) + TypeScript + Tailwind CSS**, static-exported to Cloudflare Pages (API/MCP on Cloudflare Workers from Week 3). Source in `src/`.
-- **Vercel AI SDK** for streaming agent UI; **LangGraph.js** for agent orchestration (Week 2+).
+- **LangGraph (Python)** for agent orchestration (Week 2+), in `arena_agent/`, executed by GitHub Actions (`.github/workflows/arena-match.yml`). Provider is env-configured via `arena_agent/providers.py` (OpenAI default; Anthropic/Gemini by settings change only).
 - **MCP server** inside the same app at `src/app/api/mcp/route.ts` (Week 3+), Streamable HTTP.
 - **Postgres (Neon)** for runs/events/traces/scores; **Upstash** for rate limiting and queues (Week 1+).
 - Package manager: **npm**. Scripts: `npm run dev`, `npm run build`, `npm run lint`.
@@ -25,7 +25,7 @@ Arena specs are Markdown with YAML front-matter — `title`, `acceptance_criteri
 3. **Synthetic specs and sandbox repos only.** No employer-internal code, tickets, data or credentials — ever, in specs, fixtures, prompts or screenshots.
 4. **Honest failure replay.** Replays show failures, drift and retries as they happened. Never edit a recorded run to look cleaner; a caught failure is a feature.
 5. **Coverage is computed, not claimed.** Requirement coverage comes from the traceability matrix (requirement → criterion → change → test). Never let an agent self-report a score.
-6. **Secrets stay out of the repo.** Model/API keys come from environment variables (Cloudflare env settings; locally via `.env.local`, which is gitignored). Never commit keys, tokens or `.env*` files.
+6. **Secrets stay out of the repo.** Model/API keys come from GitHub Actions secrets (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY`) — the static Cloudflare site must never hold a key. Never commit keys, tokens or `.env*` files, and never ask for a key in chat.
 7. **Public-demo safety.** Anonymous users get seeded specs, rate limits and a cheap model. No arbitrary repo access without GitHub OAuth sign-in.
 8. **No fake claims.** README/landing copy must match what actually works today. Label planned features as planned with their week.
 
@@ -34,7 +34,8 @@ Arena specs are Markdown with YAML front-matter — `title`, `acceptance_criteri
 - Small, reviewable changes. One roadmap slice per PR where possible; link the week/milestone in the PR description.
 - Every agent step emits a structured event (see event schema in `docs/architecture.md`) — observability is not a later add-on.
 - Keep the agent roster small: Product, Architect, Builder (×2), Tester/Reviewer, Referee. Adding an agent needs a written reason in the PR.
-- Tests: eval specs live with the golden set (Week 3+); CI gates on coverage and cost-per-run. Don't weaken a gate to pass — fix the run or explain the regression.
+- Tests: `arena_agent/tests/` (offline, fake chat model) gates the agent runtime in CI; eval specs live with the golden set (Week 3+). Don't weaken a gate to pass — fix the run or explain the regression.
+- Arena matches write only to the allowlist in `arena_agent/graph.py` (`arena-target/` + `arena-runs/latest.json`) on their own branch and open a PR. The board reads real runs from the PR branch; recorded and real runs are always labelled distinctly.
 - UI: dark, polished, no lorem ipsum, no placeholder copy shipped to production.
 - Verify before claiming: run `npm run build` and `npm run lint` for app changes, and say plainly if something couldn't be verified.
 

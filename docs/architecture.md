@@ -121,3 +121,31 @@ Tested with MCP Inspector; demoed driving a match from Copilot/Claude.
 - Cheaper model for referee/judge steps; cache spec analysis across steps.
 - Daily spend ceiling for the public demo; BYOK for signed-in real runs.
 - Cost-per-run is displayed on every replay — it's a feature, not a leak.
+
+
+## Week 2 as built (Dec 2026)
+
+The first real runtime is deliberately smaller than the sketch above —
+no Postgres, queue or streaming yet:
+
+- `arena_agent/` — a Python LangGraph graph (Product → Architect →
+  Builder → Tester → Reviewer → Referee, with one builder fix loop when
+  tests are red). Every node emits a Week 1-schema event with real
+  provider-reported token usage; coverage is computed from the test
+  outcome and traceability matrix, never self-reported.
+- Provider is configuration (`arena_agent/providers.py`): `ARENA_PROVIDER`
+  (`openai` default, `anthropic`, `gemini`), `ARENA_MODEL`, and the
+  matching key secret. Switching provider is a settings change only.
+- Execution is a manually triggered GitHub Actions workflow
+  (`.github/workflows/arena-match.yml`). The builder may write only
+  allowlisted sandbox paths (`arena-target/rate_limit.py`,
+  `arena-target/test_rate_limit.py`); the tester runs that suite for
+  real. Caps in code: 8 model calls, 60k tokens, $0.50 estimated cost.
+- The workflow commits the sandbox code plus `arena-runs/latest.json`
+  on an `arena/run-<id>` branch and opens a PR (human gate, no
+  auto-merge, no direct commits to `main` from a run). The static board
+  reads the latest real run back from that PR branch via GitHub's
+  public API and labels it REAL beside the recorded replay; with no
+  run yet it shows an honest empty state.
+- Keys live in GitHub Actions secrets only. The Cloudflare site is a
+  static export and must never hold a model key.

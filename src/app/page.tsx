@@ -54,8 +54,8 @@ const roadmap = [
   {
     week: "Week 2",
     title: "One real agent, end to end",
-    detail: "LangGraph flow: clarify → design → build → test → referee. Diffs are applied and tested by GitHub Actions, output is a real PR.",
-    status: "Planned",
+    detail: "Real LangGraph team (provider customisable: OpenAI, Anthropic or Gemini) runs in GitHub Actions: clarify → design → build → real tests → review → referee, output is a real PR. Built and offline-tested; first live run awaits the provider key secret.",
+    status: "Built — awaiting first run",
   },
   {
     week: "Week 3",
@@ -88,7 +88,7 @@ export default function Home() {
           </span>
           <span className="font-semibold tracking-tight">Agent Arena</span>
           <span className="hidden rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-xs text-zinc-400 sm:inline">
-            Week 1 replay live · building in public
+            Week 2 real-match runtime built · building in public
           </span>
         </div>
         <a
@@ -264,7 +264,7 @@ isolation, not just the happy path.`}
           Built in public, week by week
         </h2>
         <p className="mt-3 max-w-2xl text-zinc-400">
-          Weeks 0–1 are live: foundations plus the arena board replaying a recorded match. The live-agent runtime lands over the next three weeks —
+          Weeks 0–1 are live and the Week 2 LangGraph runtime is built: the board now has a Real match tab beside the recorded replay, and the first real run lands as soon as the provider key secret is set —
           each week ends with something you can click, not a promise.
         </p>
         <ol className="mt-10 space-y-3">

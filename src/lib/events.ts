@@ -75,9 +75,20 @@ export interface ArenaRun {
   id: string;
   specPath: string;
   specTitle: string;
-  /** Honesty label: Week 1 ships a recorded demo, not live agents. */
-  recorded: true;
-  recordedNote: string;
+  /**
+   * Honesty label, always shown on the board: "recorded" is the Week 1
+   * hand-built fixture; "real" is a LangGraph match that actually ran
+   * (Week 2+, produced in GitHub Actions, read back from its PR branch).
+   */
+  kind: "recorded" | "real";
+  recorded: boolean;
+  note: string;
+  /** Real runs only: provider/model that ran the match. */
+  provider?: string;
+  model?: string;
+  /** Real runs only: pull request the run produced (human gate). */
+  prUrl?: string;
+  ranAt?: string;
   budgetCapUsd: number;
   requirements: Requirement[];
   events: ArenaEvent[];
