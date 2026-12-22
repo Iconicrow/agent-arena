@@ -1,0 +1,105 @@
+name: Agent Arena — real LangGraph match
+
+# Manual trigger only: a match spends model tokens, so it never runs on
+# push. Provider/model are customisable without code changes:
+#   - per run: the inputs below, or
+#   - permanently: repo Settings -> Secrets and variables -> Actions ->
+#     Variables ARENA_PROVIDER / ARENA_MODEL, plus the matching secret
+#     OPENAI_API_KEY / ANTHROPIC_API_KEY / GOOGLE_API_KEY.
+# The key lives in GitHub Actions secrets (the executor), never in the
+# repo and never in the static Cloudflare site, where it would leak.
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "Model provider (openai | anthropic | gemini)"
+        required: false
+        default: ""
+      model:
+        description: "Model name (blank = provider's cheap default)"
+        required: false
+        default: ""
+      answers:
+        description: "Maintainer answers to clarifying questions"
+        required: false
+        default: "Sliding (rolling) window, not fixed. Reject over-limit requests with 429 + Retry-After; no queueing. Per API key only — no IP limiting."
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: arena-match
+  cancel-in-progress: false
+
+jobs:
+  match:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: arena_agent/requirements.txt
+
+      - name: Install agent runtime
+        run: pip install -r arena_agent/requirements.txt
+
+      - name: Offline tests (provider config + graph wiring)
+        run: python -m pytest arena_agent/tests -q
+
+      - name: Run the real LangGraph match
+        env:
+          ARENA_PROVIDER: ${{ inputs.provider || vars.ARENA_PROVIDER || 'openai' }}
+          ARENA_MODEL: ${{ inputs.model || vars.ARENA_MODEL || '' }}
+          ARENA_ANSWERS: ${{ inputs.answers }}
+          ARENA_RUN_ID: run-${{ github.run_id }}
+          ARENA_BUDGET_USD: "0.50"
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+        run: python -m arena_agent.run_match
+
+      - name: Open the match pull request (human gate — never auto-merged)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BRANCH="arena/run-${{ github.run_id }}"
+          git config user.name "agent-arena[bot]"
+          git config user.email "agent-arena[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add arena-target arena-runs/latest.json
+          if git diff --cached --quiet; then
+            echo "::error::Match produced no changes; not opening an empty PR."
+            exit 1
+          fi
+          git commit -m "Agent Arena match run-${{ github.run_id }}: rate-limiting spec"
+          git push origin "$BRANCH"
+          python - <<'PY' > /tmp/pr-body.md
+          import json
+          run = json.load(open("arena-runs/latest.json"))
+          tests = [e for e in run["events"] if e["kind"] == "test"][-1]["tests"]
+          cost = sum(e.get("costUsd", 0) for e in run["events"])
+          tokens = sum(e.get("tokens", {}).get("input", 0) + e.get("tokens", {}).get("output", 0)
+                       for e in run["events"])
+          print(f"Real LangGraph match `{run['id']}` — provider **{run['provider']}**, "
+                f"model **{run['model']}**, spec `{run['specPath']}`.\n")
+          print(f"- Tests: **{tests['passed']}/{tests['total']} passed**")
+          print(f"- Tokens: {tokens:,} · estimated cost ${cost:.4f} "
+                f"(cap ${run['budgetCapUsd']:.2f})")
+          print(f"- Replay: https://agent-arena.manishboya01.workers.dev/arena#run=real&step={len(run['events'])}")
+          print("\n## Trace\n")
+          for e in run["events"]:
+              flag = " ⚠️" if e.get("flagged") else ""
+              print(f"{e['seq']}. **{e['agent']}** ({e['kind']}) — {e['title']}{flag}")
+          print("\nOpened by the arena workflow. Human gate: review and merge "
+                "manually — agents never auto-merge.")
+          PY
+          gh pr create --base main --head "$BRANCH" \
+            --title "Agent Arena match run-${{ github.run_id }}: rate-limit the public API" \
+            --body-file /tmp/pr-body.md
