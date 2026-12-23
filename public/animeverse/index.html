@@ -149,6 +149,43 @@ body.playing .stage{outline-color:#5eead4}
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
  #fx,.speedlines,.burst{display:none}
 }
+
+/* ===== cinematic renderer v3 ===== */
+.art{background:#07030f}
+.cineSvg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cineWrap{position:absolute;inset:0;overflow:hidden;background:#07030f}
+.cineWrap img.still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:camPush 7s ease-in-out infinite alternate}
+.cineWrap::before,.cineWrap::after{content:"";position:absolute;left:0;right:0;height:7%;background:#000;z-index:5;pointer-events:none}
+.cineWrap::before{top:0}.cineWrap::after{bottom:0}
+.cineVig{position:absolute;inset:0;z-index:4;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 52%,#00000088 100%);mix-blend-mode:multiply}
+.cineGrain{position:absolute;inset:-60px;z-index:6;pointer-events:none;opacity:.09;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");animation:grain .45s steps(4) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-18px,12px)}50%{transform:translate(14px,-16px)}75%{transform:translate(-10px,-8px)}100%{transform:translate(0,0)}}
+@keyframes camPush{from{transform:scale(1.02) translateX(-.6%)}to{transform:scale(1.14) translateX(.8%) translateY(-1.2%)}}
+.layerBack{animation:driftBack 14s ease-in-out infinite alternate}
+.layerMid{animation:driftMid 10s ease-in-out infinite alternate}
+.layerFront{animation:driftFront 7s ease-in-out infinite alternate}
+@keyframes driftBack{from{transform:translateX(-8px)}to{transform:translateX(10px)}}
+@keyframes driftMid{from{transform:translateX(12px)}to{transform:translateX(-14px)}}
+@keyframes driftFront{from{transform:translateX(-18px)}to{transform:translateX(16px)}}
+.figBob{animation:figBob 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 90%}
+.figBob2{animation:figBob 2.6s ease-in-out -.9s infinite reverse;transform-box:fill-box;transform-origin:50% 90%}
+@keyframes figBob{0%,100%{transform:translateY(0) rotate(-.6deg)}50%{transform:translateY(-12px) rotate(.8deg)}}
+.scarfFlow{animation:scarf 1.8s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:90% 20%}
+@keyframes scarf{from{transform:rotate(-3deg) skewX(-4deg)}to{transform:rotate(5deg) skewX(6deg)}}
+.impactPulse{animation:impact 1.15s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes impact{0%{transform:scale(.72);opacity:1}55%{transform:scale(1.12);opacity:.9}100%{transform:scale(1.32);opacity:.25}}
+.petalFall{animation:petal linear infinite}
+@keyframes petal{from{transform:translate(0,-30px) rotate(0deg)}to{transform:translate(-90px,240px) rotate(320deg)}}
+.sparkFly{animation:sparkFly .8s ease-out infinite}
+@keyframes sparkFly{0%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+.trainMove{animation:trainMove 5.5s linear infinite}
+@keyframes trainMove{from{transform:translateX(180px)}to{transform:translateX(-520px)}}
+.cloudMove{animation:cloudMove 18s linear infinite alternate}
+@keyframes cloudMove{from{transform:translateX(-40px)}to{transform:translateX(70px)}}
+.bladeGlow{filter:drop-shadow(0 0 10px #67e8f9) drop-shadow(0 0 26px #22d3ee)}
+.subtitle{z-index:8;letter-spacing:.01em}
+.shotTag{z-index:8}
+@media (prefers-reduced-motion:reduce){.cineGrain,.layerBack,.layerMid,.layerFront,.figBob,.figBob2,.impactPulse,.petalFall,.sparkFly,.trainMove,.cloudMove,.cineWrap img.still{animation:none!important}}
 </style></head><body>
 <div class="aurora"></div><canvas id="fx" aria-hidden="true"></canvas>
 <header class="hero" id="hero"><div class="heroArt" id="heroArt"></div><div class="halftone"></div><div class="speedlines"></div>
@@ -179,6 +216,7 @@ body.playing .stage{outline-color:#5eead4}
 <label>Gemini API key (optional, BYOK — tab only, never stored on a server)</label>
 <input id="key" type="password" placeholder="Paste key for real Script + Storyboard, or leave blank for recorded demo">
 <label>Budget cap</label><select id="budget"><option value="0.10">$0.10</option><option value="0.50" selected>$0.50</option></select>
+<label style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px"><input id="wantStills" type="checkbox" style="width:auto;margin-top:3px"><span>Try AI-generated panel stills with my key <span class="small">(4 extra image calls; free-tier keys often have zero image quota — falls back to cinematic procedural rendering)</span></span></label>
 <button id="run">🎬 Direct this scene</button>
 <p class="small" id="modeLabel">Mode: recorded demo (no key)</p></section></div>
 
@@ -258,33 +296,111 @@ const charSVG=()=>`<svg viewBox="0 0 92 168" aria-hidden="true">
 <path d="M40 70 Q46 75 52 70" stroke="#b45309" stroke-width="2.4" fill="none" stroke-linecap="round"/>
 <circle cx="30" cy="66" r="4.5" fill="#f9a8d4" opacity=".65"/><circle cx="62" cy="66" r="4.5" fill="#f9a8d4" opacity=".65"/>
 <path d="M34 92 L46 104 L58 92 L54 84 L38 84 Z" fill="#fff7ed"/></svg>`;
-function sceneHTML(i=0,left=42){return `<div class="scene"><div class="stars"></div><div class="moon"></div><div class="skyline"></div><div class="train"></div>
-<div class="letter" style="left:${left+16}%;bottom:${44+i*5}%"></div>
-<span class="spark" style="left:${left-8}%;top:22%">✦</span><span class="spark" style="left:${left+24}%;top:16%;animation-delay:.7s">✦</span><span class="spark" style="left:${left+6}%;top:10%;animation-delay:1.3s">✦</span>
-<div class="char" style="left:${left}%">${charSVG()}</div></div>`}
-function paintArt(el,i=0,left=42){el.style.background=moods[$('mood').value];el.style.filter=`hue-rotate(${i*16}deg)`;el.innerHTML=sceneHTML(i,left)}
+
+/* ===== cinematic procedural renderer v3 (original characters) ===== */
+function hashSeed(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const PALETTES={'Neon dusk':['#160a33','#4c1d95','#db2777','#f59e0b','#22d3ee'],'Rainy indigo':['#050914','#172554','#3730a3','#0ea5e9','#a5f3fc'],'Sunset amber':['#2a0a12','#7c2d12','#ea580c','#facc15','#fda4af'],'Moonlit violet':['#07031c','#1e1b4b','#6d28d9','#c084fc','#67e8f9']};
+function buildings(R,base,hMin,hMax,color,win,op){let x=-40,out='';while(x<1340){const w=55+R()*120,h=hMin+R()*(hMax-hMin),y=base-h;out+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${color}" opacity="${op}"/>`;
+ if(R()>.55)out+=`<rect x="${x+w*.35}" y="${y-16-R()*26}" width="4" height="${20+R()*26}" fill="${color}" opacity="${op}"/><circle cx="${x+w*.35+2}" cy="${y-18-R()*20}" r="3" fill="#fda4af"/>`;
+ for(let wy=y+14;wy<base-12;wy+=18)for(let wx=x+9;wx<x+w-10;wx+=16)if(R()>.52)out+=`<rect x="${wx}" y="${wy}" width="${5+R()*5}" height="7" fill="${R()>.82?'#fde68a':win}" opacity="${.35+R()*.65}"/>`;
+ x+=w+6+R()*26}return out}
+function figure(o){const{ x,y,s=1,flip=1,pose='idle',hair='#14b8a6',outfit='#ec4899',skin='#ffd9c0',masked=false,cls='figBob'}=o;
+ const P={idle:{legL:'M-14 118 L-30 196 L-12 200 L4 140',legR:'M16 118 L34 188 L52 182 L26 132',armL:'M-30 42 L-66 92 L-54 104 L-18 66',armR:'M30 42 L70 78 L82 64 L40 30',tilt:-3},
+ leap:{legL:'M-12 116 L-72 158 L-62 176 L2 140',legR:'M16 116 L58 160 L78 146 L28 128',armL:'M-30 40 L-84 18 L-90 34 L-24 62',armR:'M30 40 L88 6 L96 22 L38 58',tilt:-12},
+ clash:{legL:'M-12 116 L-64 176 L-46 190 L4 138',legR:'M16 116 L70 150 L84 132 L26 126',armL:'M-30 42 L-78 84 L-64 98 L-16 64',armR:'M30 38 L96 30 L98 12 L36 24',tilt:7},
+ slash:{legL:'M-12 116 L-54 190 L-34 198 L4 140',legR:'M16 116 L76 172 L90 154 L26 128',armL:'M-30 42 L-86 66 L-78 84 L-18 62',armR:'M30 34 L92 -34 L106 -22 L42 48',tilt:13},
+ land:{legL:'M-14 116 L-58 178 L-38 190 L2 138',legR:'M16 116 L62 180 L80 166 L26 130',armL:'M-30 44 L-76 108 L-60 118 L-16 68',armR:'M30 44 L78 104 L92 90 L38 62',tilt:2},
+ point:{legL:'M-14 118 L-34 196 L-16 200 L4 140',legR:'M16 118 L40 186 L56 176 L26 130',armL:'M-30 42 L-70 76 L-58 90 L-18 64',armR:'M30 38 L104 34 L104 16 L36 24',tilt:-5}}[pose]||{};
+ const blade=(pose==='clash'||pose==='slash'||pose==='leap')?`<g class="bladeGlow"><path d="M92 ${pose==='slash'?-30:18} L196 ${pose==='slash'?-118:-8} L202 ${pose==='slash'?-104:4} L98 30 Z" fill="#cffafe"/><path d="M92 ${pose==='slash'?-30:18} L196 ${pose==='slash'?-118:-8}" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g>`:'';
+ const face=masked?`<path d="M-34 -62 Q0 -92 36 -62 L30 -8 Q0 12 -30 -8 Z" fill="#f8fafc"/><path d="M-30 -48 Q0 -66 32 -48 L28 -24 Q0 -38 -27 -24 Z" fill="#1e1b4b"/><ellipse cx="-14" cy="-40" rx="7" ry="4" fill="#f472b6"/><ellipse cx="15" cy="-40" rx="7" ry="4" fill="#f472b6"/><path d="M-12 -8 Q0 0 14 -8" stroke="#312e81" stroke-width="4" fill="none" stroke-linecap="round"/>`
+ :`<path d="M-34 -58 Q-30 -2 0 8 Q32 -2 34 -58 Q18 -78 0 -78 Q-20 -78 -34 -58Z" fill="${skin}"/><path d="M-30 -34 L-10 -30 M12 -30 L31 -36" stroke="#1f1235" stroke-width="5" stroke-linecap="round"/><ellipse cx="-17" cy="-22" rx="5" ry="9" fill="#1f1235"/><ellipse cx="18" cy="-22" rx="5" ry="9" fill="#1f1235"/><circle cx="-15" cy="-26" r="1.8" fill="#fff"/><circle cx="20" cy="-26" r="1.8" fill="#fff"/><path d="M-8 0 Q2 5 12 -1" stroke="#9a3412" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="-28" cy="-8" r="7" fill="#f9a8d4" opacity=".55"/><circle cx="29" cy="-8" r="7" fill="#f9a8d4" opacity=".55"/>`;
+ return `<g class="${cls}" transform="translate(${x} ${y}) scale(${s*flip} ${s}) rotate(${P.tilt})">
+ <ellipse cx="4" cy="204" rx="72" ry="13" fill="#000" opacity=".38"/>
+ <path d="${P.legL}" stroke="#17102a" stroke-width="20" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="${P.legR}" stroke="#241547" stroke-width="20" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M-32 22 Q0 4 34 22 L42 126 Q0 144 -42 124 Z" fill="${outfit}"/>
+ <path d="M-38 22 Q0 2 40 22 L44 72 Q0 92 -42 70 Z" fill="#ffffff" opacity=".16"/>
+ <path d="M-16 18 L0 62 L18 16 L34 24 L8 96 L-8 96 L-34 26 Z" fill="#fff7ed"/>
+ <path d="M-44 112 Q0 132 52 110 L56 130 Q0 154 -50 130Z" fill="#0f0a24"/>
+ <path class="scarfFlow" d="M-24 14 Q-104 -8 -152 28 Q-104 34 -72 58 Q-42 38 -18 34Z" fill="${masked?'#312e81':'#fde68a'}" opacity=".95"/>
+ <path d="${P.armL}" stroke="${outfit}" stroke-width="19" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="${P.armR}" stroke="${outfit}" stroke-width="19" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="${pose==='point'?106:88}" cy="${pose==='slash'?-28:22}" r="13" fill="${skin}"/>
+ ${blade}
+ <g transform="translate(0 -18) scale(.84)">${face}
+ <path d="M-42 -52 Q-58 -118 -6 -132 L-18 -104 L12 -140 L14 -108 L48 -132 L38 -98 L66 -104 L44 -70 L52 -34 L30 -66 L18 -30 L2 -70 L-16 -28 L-28 -68 L-44 -30Z" fill="${hair}"/>
+ <path d="M-34 -96 Q0 -122 42 -96" stroke="#ffffff" stroke-width="6" fill="none" opacity=".28" stroke-linecap="round"/></g>
+ </g>`}
+function sceneSVG(panel,i){const txt=((($('scene')?.value||'')+' '+(panel?.shot||'')+' '+(panel?.caption||'')+' '+(panel?.action||'')+' '+(panel?.location||'')+' '+(panel?.emotion||''))).toLowerCase();
+ const R=rng(hashSeed(txt+i+($('name').value||'')));const pal=PALETTES[$('mood').value]||PALETTES['Neon dusk'];
+ const hair=$('hair').value,outfit=$('outfit').value;
+ const fight=/fight|duel|clash|rival|mask|blade|slash|strike|battle|attack|point|final blow|shatter/.test(txt);
+ const close=/close|face|eyes|letter|heartbeat/.test(txt);
+ const ptxt=((panel?.action||'')+' '+(panel?.caption||'')+' '+(panel?.shot||'')).toLowerCase();let pose=['point','leap','slash','land'][i%4];if(/leap|jump|between/.test(ptxt))pose='leap';if(/clash|strike|attack/.test(ptxt))pose='clash';if(/slash|shatter|final blow|swing/.test(ptxt))pose='slash';if(/land|back-to-back|resolute|checkmate|spire/.test(ptxt))pose='land';if(/point/.test(ptxt))pose='point';
+ const stars=Array.from({length:90},()=>`<circle cx="${R()*1280}" cy="${R()*330}" r="${.8+R()*2.2}" fill="#fff" opacity="${.25+R()*.75}"/>`).join('');
+ const petals=Array.from({length:34},(_,k)=>`<ellipse class="petalFall" style="animation-duration:${3.5+R()*4}s;animation-delay:${-R()*5}s" cx="${80+R()*1200}" cy="${40+R()*420}" rx="${5+R()*7}" ry="${3+R()*4}" fill="${R()>.4?'#f9a8d4':'#fda4af'}" opacity="${.45+R()*.5}" transform="rotate(${R()*180} ${R()*1280} ${R()*500})"/>`).join('');
+ const sparks=fight?Array.from({length:42},()=>{const a=R()*Math.PI*2,d=70+R()*230;return `<line class="sparkFly" style="--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d}px;animation-delay:${-R()*.8}s" x1="640" y1="330" x2="${640+Math.cos(a)*(18+R()*38)}" y2="${330+Math.sin(a)*(18+R()*38)}" stroke="${R()>.35?'#fde68a':'#67e8f9'}" stroke-width="${2+R()*3}" stroke-linecap="round"/>`}).join(''):'';
+ const speed=fight||pose==='leap'?Array.from({length:46},(_,k)=>{const y=40+k*15+R()*8,x=R()*500;return `<line x1="${x}" y1="${y}" x2="${x+180+R()*420}" y2="${y-18+R()*36}" stroke="#fff" stroke-width="${1+R()*2.4}" opacity="${.08+R()*.28}" stroke-linecap="round"/>`}).join(''):'';
+ const debris=fight?Array.from({length:26},()=>`<polygon points="0,0 ${8+R()*22},${R()*10} ${R()*14},${12+R()*20}" fill="${R()>.5?'#67e8f9':'#e9d5ff'}" opacity="${.35+R()*.6}" transform="translate(${420+R()*460} ${180+R()*380}) rotate(${R()*180})"/>`).join(''):'';
+ const clouds=Array.from({length:9},(_,k)=>`<g class="cloudMove" style="animation-delay:${-k*2}s" opacity="${.05+R()*.09}"><ellipse cx="${R()*1280}" cy="${90+R()*360}" rx="${150+R()*220}" ry="${26+R()*38}" fill="#e0e7ff"/><ellipse cx="${R()*1280}" cy="${110+R()*340}" rx="${110+R()*160}" ry="${20+R()*28}" fill="#fbcfe8"/></g>`).join('');
+ const train=`<g class="trainMove" opacity=".92"><rect x="760" y="438" width="620" height="54" rx="24" fill="#111827"/><rect x="760" y="438" width="620" height="14" rx="7" fill="${pal[4]}"/>${Array.from({length:11},(_,k)=>`<rect x="${786+k*52}" y="458" width="36" height="20" rx="5" fill="#fde68a" opacity="${.65+R()*.35}"/>`).join('')}<path d="M760 492 L1380 492" stroke="#f472b6" stroke-width="5"/></g>`;
+ const impact=(fight&&(pose==='clash'||pose==='slash'))?`<g class="impactPulse"><polygon points="640,150 682,286 820,238 716,330 852,392 700,388 742,528 640,420 536,528 578,388 428,392 564,330 460,238 598,286" fill="#fff7ed" opacity=".55"/><polygon points="640,205 668,300 770,272 696,332 786,378 686,374 714,472 640,398 566,472 594,374 494,378 584,332 510,272 612,300" fill="#fde68a"/><circle cx="640" cy="338" r="54" fill="#fff"/><circle cx="640" cy="338" r="92" fill="none" stroke="#67e8f9" stroke-width="7" opacity=".8"/></g>`:'';
+ const heroX=close?520:(fight?430:560),heroY=close?300:285,heroS=close?1.85:1.18;
+ const rival=fight?figure({x:855,y:292,s:1.14,flip:-1,pose:i===3?'land':(i===0?'point':'clash'),hair:'#312e81',outfit:'#1e1b4b',masked:true,cls:'figBob2'}):'';
+ const letter=/letter/.test(txt)?`<g transform="translate(760 250) rotate(-8)"><rect width="150" height="96" rx="10" fill="#fff7ed"/><path d="M0 8 L75 62 L150 8" fill="none" stroke="#f59e0b" stroke-width="7"/><circle cx="75" cy="58" r="18" fill="#fbbf24"/><circle cx="75" cy="58" r="42" fill="none" stroke="#fde68a" stroke-width="4" opacity=".7"/></g>`:'';
+ return `<svg class="cineSvg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(panel?.caption||'Anime scene')}">
+ <defs><linearGradient id="sky${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal[0]}"/><stop offset=".48" stop-color="${pal[1]}"/><stop offset=".78" stop-color="${pal[2]}"/><stop offset="1" stop-color="${pal[3]}"/></linearGradient>
+ <radialGradient id="moonG${i}"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fde68a"/><stop offset="1" stop-color="#f59e0b"/></radialGradient>
+ <linearGradient id="roof${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e1065"/><stop offset="1" stop-color="#07030f"/></linearGradient></defs>
+ <rect width="1280" height="720" fill="url(#sky${i})"/>${stars}
+ <circle cx="1055" cy="128" r="92" fill="url(#moonG${i})" opacity=".96"/><circle cx="1055" cy="128" r="132" fill="none" stroke="#fde68a" stroke-width="3" opacity=".35"/>
+ <g class="layerBack">${buildings(R,590,180,430,'#1e1b4b',pal[4],.72)}${clouds}</g>
+ <g class="layerMid">${buildings(R,635,90,300,'#120826',pal[4],.94)}${train}</g>
+ ${speed}
+ <g class="layerFront"><path d="M0 610 L1280 560 L1280 720 L0 720Z" fill="url(#roof${i})"/><path d="M0 610 L1280 560" stroke="${pal[4]}" stroke-width="6"/><path d="M90 720 L520 592 M420 720 L760 584 M800 720 L1040 572" stroke="#ffffff" stroke-width="3" opacity=".16"/>
+ <rect x="72" y="520" width="210" height="96" fill="#0b0714" opacity=".88"/><rect x="92" y="540" width="170" height="12" fill="#f472b6"/><rect x="92" y="566" width="120" height="10" fill="#67e8f9"/>
+ <path d="M980 566 L1120 520 L1240 560 L1240 640 L980 650Z" fill="#0b0714" opacity=".9"/><path d="M1010 560 L1120 526 L1210 558" stroke="#fde68a" stroke-width="5" fill="none"/></g>
+ ${impact}${debris}
+ ${figure({x:heroX,y:heroY,s:heroS,pose,hair,outfit})}
+ ${rival}${letter}${petals}${sparks}
+ <rect width="1280" height="720" fill="none" stroke="#ffffff" stroke-width="2" opacity=".14"/>
+ </svg>`}
+function paintArt(el,i=0,left=42,panel=null){el.style.background='#07030f';el.style.filter='none';
+ const p=panel||(panelsData&&panelsData[i])||{shot:'Wide establishing',caption:'Original anime scene',action:'leap between sky-trains'};
+ if(p.image){el.innerHTML=`<div class="cineWrap"><img class="still" alt="" src="${p.image}"><div class="cineVig"></div><div class="cineGrain"></div></div>`;return}
+ el.innerHTML=`<div class="cineWrap">${sceneSVG(p,i)}<div class="cineVig"></div><div class="cineGrain"></div></div>`}
+
 function sync(){document.documentElement.style.setProperty('--hair',$('hair').value);document.documentElement.style.setProperty('--outfit',$('outfit').value);
 $('previewName').textContent=$('name').value||'Unnamed';
 $('previewMeta').textContent=`${$('arch').value} · ${$('traits').value} · ${$('mood').value}`;
-paintArt($('previewArt'));
+paintArt($('previewArt'),1,42,{shot:'Hero leap',caption:$('name').value+' leaps between neon sky-trains',action:'leap clash rival masked'});
 $('modeLabel').textContent=$('key').value?'Mode: REAL Gemini script + storyboard (BYOK, 1 capped call, cap $'+$('budget').value+')':'Mode: recorded demo (no key)';}
 document.querySelectorAll('input,select,textarea').forEach(e=>e.addEventListener('input',sync));
 /* data */
 const sleep=ms=>new Promise(r=>setTimeout(r,reduced?30:ms));
 let current=null,panelsData=[];
 function demoData(){const n=$('name').value||'Kaito';return{script:`INT. SKY-TRAIN ROOFTOP — DUSK\n\n${n.toUpperCase()} sprints across rattling carriages, a glowing letter clutched tight.\n\n${n.toUpperCase()}\nOne station left. No pressure, right?\n\nThe train bell tolls. Ahead, the last station flickers like a dying star.\n\n${n.toUpperCase()}\nThen I'll deliver it to the sky itself.`,
-panels:[{shot:'Wide establishing',caption:`${n} silhouetted on the sky-train rooftop at neon dusk.`,dialogue:'One station left.'},
-{shot:'Close-up',caption:'The glowing letter pulses in time with a heartbeat.',dialogue:'No pressure, right?'},
-{shot:'Action beat',caption:`${n} leaps between carriages as sparks trail behind.`,dialogue:'Hold on—!'},
-{shot:'Emotional turn',caption:'The last station flickers; the letter opens into light.',dialogue:"Then I'll deliver it to the sky itself."}]}}
+panels:[{shot:'Wide establishing',caption:`${n} silhouetted on the sky-train rooftop at neon dusk.`,dialogue:'One station left.',action:'leap across rooftop between sky-trains',emotion:'determined',location:'neon rooftop'},
+{shot:'Close-up',caption:'The glowing letter pulses in time with a heartbeat.',dialogue:'No pressure, right?',action:'close-up glowing letter',emotion:'nervous',location:'sky-train'},
+{shot:'Action beat',caption:`${n} leaps between carriages as sparks trail behind.`,dialogue:'Hold on—!',action:'leap clash sparks between trains',emotion:'brave',location:'mid-air'},
+{shot:'Emotional turn',caption:'The last station flickers; the letter opens into light.',dialogue:"Then I'll deliver it to the sky itself.",action:'land rooftop letter opens into light',emotion:'resolute',location:'last station rooftop'}]}}
 async function gemini(prompt,signal){const key=$('key').value.trim();const model='gemini-3.5-flash-lite';
 const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:1400,responseMimeType:'application/json'}})});
 if(!r.ok)throw new Error('Gemini '+r.status);const d=await r.json();return JSON.parse(d.candidates[0].content.parts[0].text)}
+
+async function geminiStill(panel,signal){const key=$('key').value.trim();if(!key)throw new Error('no key');
+ const prompt=`Cinematic original anime film still, 16:9, no text, no watermark, original characters only. Lead: ${$('name').value}, ${$('arch').value}, traits ${$('traits').value}, hair colour ${$('hair').value}, outfit colour ${$('outfit').value}, mood ${$('mood').value}. Keep the same lead design across panels. Panel: ${panel.shot}. ${panel.caption} Action: ${panel.action||''}. Emotion: ${panel.emotion||''}. Location: ${panel.location||''}. Camera: ${panel.camera||''}. Dynamic pose, layered neon city, dramatic rim light, sakura petals, detailed anime background art.`;
+ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal,body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseModalities:['IMAGE']}})});
+ if(!r.ok)throw new Error('image model '+r.status+(r.status===429?' (free-tier image quota is often zero)':''));
+ const d=await r.json();const part=(d.candidates?.[0]?.content?.parts||[]).find(p=>p.inlineData);
+ if(!part)throw new Error('image model returned no image');
+ return `data:${part.inlineData.mimeType||'image/png'};base64,${part.inlineData.data}`}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function renderPanels(data){panelsData=data.panels;
 const paint=()=>{$('panels').innerHTML=data.panels.map((p,i)=>`<article class="panel flipIn" style="--i:${i};--tilt:${i%2?2.2:-2.2}deg" data-i="${i}">
 <div class="art kenburns" data-art="${i}"></div><div class="cap"><b>${i+1}. ${esc(p.shot)}</b><p>${esc(p.caption)}</p><p class="small">“${esc(p.dialogue||'')}”</p></div></article>`).join('');
-document.querySelectorAll('[data-art]').forEach(el=>paintArt(el,+el.dataset.art,34+ +el.dataset.art*11));
+document.querySelectorAll('[data-art]').forEach(el=>paintArt(el,+el.dataset.art,34+ +el.dataset.art*11,data.panels[+el.dataset.art]));
 $('thumbs').innerHTML=data.panels.map((p,i)=>`<button class="thumb" data-t="${i}">${i+1} · ${esc(p.shot.split(' ')[0])}</button>`).join('');
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>showPanel(+b.dataset.t,true));
 document.querySelectorAll('#panels .panel').forEach(p=>p.onclick=()=>showPanel(+p.dataset.i,true));};
@@ -318,7 +434,7 @@ try{
  if($('key').value.trim()){
   data=await runStep('Script',18,'Calling Gemini for your script + storyboard (1 capped call, cap $'+$('budget').value+'). This usually takes 5–20 seconds.',async()=>{
    const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),45000);
-   try{return validData(await gemini(`You are an anime director. Original characters only, no existing IP. Character: ${$('name').value}, ${$('arch').value}, traits ${$('traits').value}, mood ${$('mood').value}. Scene: ${$('scene').value}. Return JSON only: {"script":"short script with dialogue","panels":[{"shot":"","caption":"","dialogue":""}]} with exactly 4 panels.`,ctrl.signal))}
+   try{return validData(await gemini(`You are an anime director. Original characters only, no existing IP. Character: ${$('name').value}, ${$('arch').value}, traits ${$('traits').value}, mood ${$('mood').value}. Scene: ${$('scene').value}. Return JSON only: {"script":"short script with dialogue","panels":[{"shot":"","caption":"vivid visual description","dialogue":"","action":"specific physical action/pose","emotion":"","location":"","camera":""}]} with exactly 4 panels, escalating action, final panel resolution.`,ctrl.signal))}
    finally{clearTimeout(to)}});
   real=true;
   await runStep('Storyboard',42,'Locking your 4 panels: shots, captions and dialogue.',async()=>sleep(450));
@@ -330,8 +446,12 @@ try{
  status('Switching to demo',fallbackNote,'👉 Just wait — finishing with the demo scene.');data=validData(demoData());real=false;
  stepState('Script','done','demo ✓');stepState('Storyboard','done','demo ✓');await sleep(600)}
 try{
- await runStep('Visual',64,'Animating panel 1/4 → 4/4 in your browser (art, camera moves, subtitles).',async()=>{
-  for(let i=0;i<data.panels.length;i++){status('Working: Animating panels…','Animating panel '+(i+1)+'/'+data.panels.length+' — '+data.panels[i].shot,'👉 Just wait — almost there.');await sleep(380)}
+ await runStep('Visual',64,'Rendering cinematic panels in your browser (layered city, posed characters, impact frames, camera moves).',async()=>{
+  if(real&&$('wantStills').checked){let ok=0;for(let i=0;i<data.panels.length;i++){status('Working: Generating stills…','Asking Gemini image model for panel '+(i+1)+'/'+data.panels.length+' — '+data.panels[i].shot+'. If quota blocks it, cinematic procedural rendering takes over.','👉 Just wait — almost there.');
+   const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),60000);
+   try{data.panels[i].image=await geminiStill(data.panels[i],ctrl.signal);ok++}catch(e){fallbackNote+=' Generated stills unavailable ('+e.message+') — using cinematic procedural rendering.';break}finally{clearTimeout(to)}}
+   if(ok)fallbackNote+=' '+ok+' generated still(s) used.';}
+  for(let i=0;i<data.panels.length;i++){status('Working: Animating panels…','Animating panel '+(i+1)+'/'+data.panels.length+' — '+data.panels[i].shot,'👉 Just wait — almost there.');await sleep(320)}
   renderPanels(data);$('script').textContent=data.script});
  await runStep('Voice',84,'Preparing voices with your device speech synthesis. Nothing is uploaded.',async()=>sleep(500));
  await runStep('Edit',96,'Assembling the animatic, production pack and gallery entry.',async()=>sleep(500));
@@ -352,7 +472,7 @@ $('bigPlay').onclick=()=>{playFrom(0);$('stage').scrollIntoView({behavior:reduce
 /* animatic player */
 let playing=false,muted=false,curPanel=0,playToken=0;
 function showPanel(i,cut=true){if(!panelsData.length)return;curPanel=i;const p=panelsData[i];
-const paint=()=>{paintArt($('stageArt'),i,30+i*13);$('shotTag').textContent=`Panel ${i+1}/${panelsData.length} · ${p.shot}`;
+const paint=()=>{paintArt($('stageArt'),i,30+i*13,p);$('shotTag').textContent=`Panel ${i+1}/${panelsData.length} · ${p.shot}`;
 $('subtitle').innerHTML=(p.dialogue||p.caption).split(' ').map(w=>`<span class="w">${esc(w)}</span>`).join(' ');
 document.querySelectorAll('.thumb').forEach((t,j)=>t.classList.toggle('active',j===i));
 document.querySelectorAll('#panels .panel').forEach((el,j)=>el.classList.toggle('speaking',j===i));
