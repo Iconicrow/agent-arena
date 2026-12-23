@@ -1,0 +1,214 @@
+{
+  "specPath": "specs/examples/01-rate-limiting.md",
+  "specTitle": "Rate-limit the public API",
+  "kind": "real",
+  "recorded": false,
+  "note": "Real LangGraph match \u2014 provider gemini, model gemini-3.5-flash-lite, run in GitHub Actions. Cost is estimated from provider-reported tokens.",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "budgetCapUsd": 0.5,
+  "requirements": [
+    {
+      "id": "R1",
+      "criterion": "Each API key may make at most 100 requests per rolling minute",
+      "plannedChange": "Sliding-window limiter keyed by API key (arena-target/rate_limit.py)",
+      "plannedTest": "101st request within a minute is rejected; window slides",
+      "coveredAtSeq": 5
+    },
+    {
+      "id": "R2",
+      "criterion": "Requests beyond the limit receive HTTP 429 with a Retry-After header",
+      "plannedChange": "Decision object carrying status 429 and positive Retry-After seconds",
+      "plannedTest": "Retry-After is a positive integer a client can wait",
+      "coveredAtSeq": 5
+    },
+    {
+      "id": "R3",
+      "criterion": "Limits are per API key \u2014 one noisy key never blocks another",
+      "plannedChange": "Per-key windows; no global counter, no IP limiting",
+      "plannedTest": "Key A at limit does not affect key B",
+      "coveredAtSeq": 5
+    },
+    {
+      "id": "R4",
+      "criterion": "Requests without an API key receive HTTP 401, unchanged",
+      "plannedChange": "Missing key short-circuits to 401 before limiting",
+      "plannedTest": "Missing key returns 401, not 429",
+      "coveredAtSeq": 5
+    }
+  ],
+  "events": [
+    {
+      "id": "evt-01",
+      "seq": 1,
+      "agent": "product",
+      "kind": "clarify",
+      "offsetMs": 1076,
+      "title": "Spec read \u2014 ambiguities flagged before any code",
+      "detail": "1. **Question:** What specific value should the `Retry-After` header contain when a rate limit is exceeded?\n   * **Recommended Interpretation:** Set `Retry-After` to `60` (seconds), representing the full duration of the rolling minute window until the bucket resets, as this satisfies the requirement for a positive number of seconds without adding sliding-window calculation complexity.\n\n2. **Question:** How should API keys be identified for rate-limiting purposes under the constraint of using no new infrastructure or external services?\n   * **Recommended Interpretation:** Extract the API key from the standard authorization header already used by the public API and track request counts in-memory within the application process.",
+      "toolCalls": [
+        {
+          "name": "read_spec",
+          "detail": "specs/examples/01-rate-limiting.md"
+        }
+      ],
+      "requirementRefs": [
+        "R1",
+        "R2"
+      ],
+      "tokens": {
+        "input": 300,
+        "output": 141
+      },
+      "costUsd": 0.000443,
+      "latencyMs": 1070
+    },
+    {
+      "id": "evt-02",
+      "seq": 2,
+      "agent": "human",
+      "kind": "human-answer",
+      "offsetMs": 1076,
+      "title": "Human gate: maintainer answers (workflow inputs)",
+      "detail": "Sliding (rolling) window, not fixed. Reject over-limit requests with 429 + Retry-After; no queueing. Per API key only \u2014 no IP limiting.",
+      "latencyMs": 0,
+      "requirementRefs": [
+        "R1",
+        "R2"
+      ]
+    },
+    {
+      "id": "evt-03",
+      "seq": 3,
+      "agent": "architect",
+      "kind": "design",
+      "offsetMs": 5146,
+      "title": "Design + traceability matrix (R1\u2013R4)",
+      "detail": "### Public API\n\n```python\n# arena-target/rate_limit.py\nfrom typing import Callable, Tuple, Dict, Any\n\n# Signature for WSGI or ASGI middleware / wrapper function\n# Takes request headers/environ and the inner handler, returns (status_code, headers, body)\ndef rate_limit_middleware(\n    get_auth_key: Callable[[Any], str | None],\n    max_requests: int = 100,\n    window_seconds: int = 60\n) -> Callable:\n    ...\n```\n\n### Traceability\n\n* **R1 (Sliding window, max 100/min per key):** `arena-target/rate_limit.py` implements a timestamp-based sliding window queue per API key, pruning timestamps older than `window_seconds`.\n* **R2 (HTTP 429 + positive `Retry-After`):** When the window count reaches `max_requests`, the middleware returns status `429` and a `Retry-After` header with a positive integer representing remaining window time.\n* **R3 (Per-key isolation):** State is stored in a `dict` keyed strictly on the extracted API key string; timestamps for distinct keys are tracked independently.\n* **R4 (Missing key -> HTTP 401):** Requests lacking a valid API key bypass rate-limiting checks and immediately return HTTP `401`.\n\n---\n\n### Implementation\n\n```python\n# arena-target/rate_limit.py\nimport time\nfrom collections import defaultdict, deque\nfrom typing import Callable, Tuple, Dict, Any, Optional\n\nclass SlidingWindowRateLimiter:\n    def __init__(self, max_requests: int = 100, window_seconds: int = 60):\n        self.max_requests = max_requests\n        self.window_seconds = window_seconds\n        self.windows: Dict[str, deque] = defaultdict(deque)\n\n    def check(self, key: str, now: Optional[float] = None) -> Tuple[bool, int]:\n        \"\"\"Returns (is_allowed, retry_after_seconds)\"\"\"\n        if now is None:\n            now = time.time()\n            \n        q = self.windows[key]\n        cutoff = now - self.window_seconds\n\n        # Prune expired timestamps\n        while q and q[0] <= cutoff:\n            q.popleft()\n\n        if len(q) >= self.max_requests:\n            # Retry-After is",
+      "requirementRefs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "tokens": {
+        "input": 582,
+        "output": 1650
+      },
+      "costUsd": 0.0043,
+      "latencyMs": 4069
+    },
+    {
+      "id": "evt-04",
+      "seq": 4,
+      "agent": "builder-1",
+      "kind": "build",
+      "offsetMs": 8395,
+      "title": "Builder: limiter + tests written",
+      "detail": "Wrote the allowlisted sandbox files only; nothing outside arena-target/ can be touched by a match.",
+      "files": [
+        "arena-target/rate_limit.py",
+        "arena-target/test_rate_limit.py"
+      ],
+      "toolCalls": [
+        {
+          "name": "write_files",
+          "detail": "arena-target/rate_limit.py, arena-target/test_rate_limit.py"
+        }
+      ],
+      "requirementRefs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "tokens": {
+        "input": 2091,
+        "output": 1637
+      },
+      "costUsd": 0.00472,
+      "latencyMs": 3248
+    },
+    {
+      "id": "evt-05",
+      "seq": 5,
+      "agent": "tester-reviewer",
+      "kind": "test",
+      "offsetMs": 9249,
+      "title": "Real test suite green",
+      "detail": "......                                                                   [100%]\n6 passed in 0.02s",
+      "toolCalls": [
+        {
+          "name": "run_tests",
+          "detail": "python -m pytest arena-target/test_rate_limit.py -q"
+        }
+      ],
+      "tests": {
+        "passed": 6,
+        "failed": 0,
+        "total": 6
+      },
+      "flagged": false,
+      "latencyMs": 853,
+      "requirementRefs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ]
+    },
+    {
+      "id": "evt-06",
+      "seq": 6,
+      "agent": "tester-reviewer",
+      "kind": "review",
+      "offsetMs": 10254,
+      "title": "Reviewer: spec-drift check \u2014 no drift found",
+      "detail": "- Billing, quota tiers or paid plans: PASS (No tier or billing logic exists in the code).\n- IP-based rate limiting: PASS (The middleware strictly extracts `Authorization` or `X-API-Key` headers and keys solely on API key strings).\n- Admin UI for viewing or resetting limits: PASS (No views, endpoints, or UI components are implemented).",
+      "toolCalls": [
+        {
+          "name": "check_non_goals",
+          "detail": "diff vs spec non_goals"
+        }
+      ],
+      "flagged": false,
+      "requirementRefs": [
+        "R3",
+        "R4"
+      ],
+      "tokens": {
+        "input": 1944,
+        "output": 78
+      },
+      "costUsd": 0.000778,
+      "latencyMs": 1004
+    },
+    {
+      "id": "evt-07",
+      "seq": 7,
+      "agent": "referee",
+      "kind": "score",
+      "offsetMs": 10254,
+      "title": "Referee scoreboard computed",
+      "detail": "Computed, not claimed: tests 6/6 passed; requirement coverage 4/4 (all criteria traced to a change and a passing suite). Provider gemini, model gemini-3.5-flash-lite; 4 model calls, 8423 tokens, estimated $0.0102 of the $0.50 cap. The pull request from this run waits at the human gate \u2014 agents never auto-merge.",
+      "requirementRefs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ]
+    },
+    {
+      "id": "evt-08",
+      "seq": 8,
+      "agent": "human",
+      "kind": "human-answer",
+      "offsetMs": 10254,
+      "title": "Human gate: pull request ready for approval",
+      "detail": "This run's pull request is linked from the board header. Approve, request changes, or close it \u2014 nothing merges itself.",
+      "latencyMs": 0
+    }
+  ],
+  "id": "run-51259999770",
+  "ranAt": "2026-12-23T05:51:44.967969+00:00"
+}
