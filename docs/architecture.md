@@ -149,3 +149,32 @@ no Postgres, queue or streaming yet:
   run yet it shows an honest empty state.
 - Keys live in GitHub Actions secrets only. The Cloudflare site is a
   static export and must never hold a model key.
+
+## v2 live slice as built (23 Dec 2026)
+
+User feedback: the Actions flow was too static/git-controlled. The
+live slice moves spec definition and execution onto the site:
+
+- `/arena/live` — spec box (prefilled rate-limiting), model + budget
+  cap select, BYOK Gemini key field. Product clarifies and the run
+  pauses for inline answers; events stream onto the board as each
+  agent step completes; run history in localStorage.
+- `worker/index.ts` — one Cloudflare Worker serves the static export
+  (ASSETS binding) and `/api/*` (`run_worker_first`). `POST /api/step`
+  runs exactly one agent = one Gemini call with a role prompt and
+  JSON output; `GET /api/health` reports whether a server key exists.
+- Keys: BYOK key arrives in `x-arena-key` per request, forwarded to
+  Google, never stored/logged; kept client-side in sessionStorage
+  only. Optional maintainer `GOOGLE_API_KEY` Worker secret funds
+  keyless runs (rate-limited harder). Static assets hold no key.
+- Test execution is real and client-side: Builder emits a single-file
+  CommonJS JS module + tests; `src/lib/run-tests.ts` executes them in
+  a sandboxed Web Worker (no DOM/key access, hard timeout). Pass/fail
+  counts come from execution, never the model. One Builder fix loop
+  on red. Coverage computed from traceability + green suite.
+- Caps in code: max 8 model calls and budget cap checked client-side
+  before each step; server caps spec/context size, output tokens,
+  model allowlist, per-IP hourly step limit (best-effort per isolate).
+- Honest limits: live sandbox is single-file JS (not arbitrary repos);
+  no PR from live runs yet — the Actions/LangGraph path remains the
+  PR-producing route, and recorded/real replays stay labelled.

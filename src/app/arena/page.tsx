@@ -191,6 +191,12 @@ export default function ArenaPage() {
               </button>
             ))}
           </div>
+          <Link
+            href="/arena/live"
+            className="rounded-full bg-emerald-500 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-400"
+          >
+            ▶ Live — run your own spec
+          </Link>
           {mode === "real" && realRun?.prUrl && (
             <a
               href={realRun.prUrl}

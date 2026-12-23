@@ -2,10 +2,14 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "agent-arena",
   "compatibility_date": "2026-12-16",
-  // Static site: serve the Next.js static export in ./out.
-  // No Worker script yet — API/MCP routes arrive in Week 3.
+  // v2: one Worker serves the static export AND /api/* (live matches).
+  // The Worker holds no key in code; BYOK keys arrive per-request, or
+  // set a GOOGLE_API_KEY Worker secret for server-funded runs.
+  "main": "worker/index.ts",
   "assets": {
-    "directory": "./out"
+    "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   },
   "observability": {
     "enabled": true

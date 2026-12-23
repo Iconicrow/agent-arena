@@ -23,7 +23,7 @@ PROVIDERS = ("openai", "anthropic", "gemini")
 DEFAULT_MODELS = {
     "openai": "gpt-4o-mini",
     "anthropic": "claude-haiku-4-5",
-    "gemini": "gemini-2.5-flash",
+    "gemini": "gemini-3.5-flash-lite",
 }
 
 KEY_ENV = {
@@ -123,7 +123,9 @@ def build_chat_model(config: ProviderConfig, max_tokens: int = 2048):
         return ChatGoogleGenerativeAI(
             model=config.model,
             google_api_key=config.api_key,
-            temperature=0,
+            # No temperature: Gemini 3.x deprecates sampling params
+            # (ignored now, an error in future generations), and
+            # LangChain defaults Gemini 3+ to its recommended 1.0.
             max_output_tokens=max_tokens,
             timeout=120,
             max_retries=1,

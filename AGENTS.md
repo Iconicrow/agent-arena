@@ -25,7 +25,7 @@ Arena specs are Markdown with YAML front-matter — `title`, `acceptance_criteri
 3. **Synthetic specs and sandbox repos only.** No employer-internal code, tickets, data or credentials — ever, in specs, fixtures, prompts or screenshots.
 4. **Honest failure replay.** Replays show failures, drift and retries as they happened. Never edit a recorded run to look cleaner; a caught failure is a feature.
 5. **Coverage is computed, not claimed.** Requirement coverage comes from the traceability matrix (requirement → criterion → change → test). Never let an agent self-report a score.
-6. **Secrets stay out of the repo.** Model/API keys come from GitHub Actions secrets (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY`) — the static Cloudflare site must never hold a key. Never commit keys, tokens or `.env*` files, and never ask for a key in chat.
+6. **Secrets stay out of the repo.** Model/API keys come from GitHub Actions secrets, a `GOOGLE_API_KEY` Worker secret, or BYOK per-request headers (never stored/logged) — static assets must never hold a key. Never commit keys, tokens or `.env*` files, and never ask for a key in chat.
 7. **Public-demo safety.** Anonymous users get seeded specs, rate limits and a cheap model. No arbitrary repo access without GitHub OAuth sign-in.
 8. **No fake claims.** README/landing copy must match what actually works today. Label planned features as planned with their week.
 

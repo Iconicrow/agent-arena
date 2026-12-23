@@ -127,6 +127,12 @@ export default function Home() {
             >
               ▶ Watch a recorded match
             </Link>
+            <Link
+              href="/arena/live"
+              className="rounded-full bg-emerald-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-emerald-400"
+            >
+              ▶ Run your own spec live
+            </Link>
             <a
               href="#how-it-works"
               className="rounded-full border border-zinc-800 bg-zinc-900 px-6 py-3 text-sm font-semibold text-zinc-200 transition hover:border-zinc-600 hover:text-white"

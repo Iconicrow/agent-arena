@@ -4,7 +4,7 @@
 
 > **Live:** https://agent-arena.manishboya01.workers.dev
 >
-> **Status: Week 2 — real LangGraph match runtime built.** The [arena board](https://agent-arena.manishboya01.workers.dev/arena) now has two clearly labelled matches: the Week 1 **recorded** replay (`/arena#step=12`) and a **real** LangGraph match tab (`/arena#run=real&step=1`). The agent team (Product → Architect → Builder → Tester → Reviewer → Referee) is implemented in [`arena_agent/`](arena_agent/) as a LangGraph graph, runs in GitHub Actions, writes only to the allowlisted sandbox in `arena-target/`, runs its real test suite, and opens a pull request at the human gate — never auto-merged. **Honesty note:** the runtime is built and offline-tested (fake chat model, 11 tests); the first live run happens when the maintainer adds a provider key secret and triggers the workflow — until then the Real tab says "no real match has run yet" instead of faking one.
+> **Status: v2 live slice — run your own spec on the site.** At [/arena/live](https://agent-arena.manishboya01.workers.dev/arena/live) you define the spec in a box (no git), answer the Product agent's clarifying questions inline, and watch events stream onto the board; tests really execute in a sandboxed browser worker. Bring your own Gemini key (kept in your tab, never stored server-side). The Week 2 LangGraph/Actions path below remains the PR-producing route; its first real match ran 23 Dec 2026 (Gemini, PR #1). The [arena board](https://agent-arena.manishboya01.workers.dev/arena) now has two clearly labelled matches: the Week 1 **recorded** replay (`/arena#step=12`) and a **real** LangGraph match tab (`/arena#run=real&step=1`). The agent team (Product → Architect → Builder → Tester → Reviewer → Referee) is implemented in [`arena_agent/`](arena_agent/) as a LangGraph graph, runs in GitHub Actions, writes only to the allowlisted sandbox in `arena-target/`, runs its real test suite, and opens a pull request at the human gate — never auto-merged. **Honesty note:** the runtime is built and offline-tested (fake chat model, 11 tests); the first live Actions run completed 23 Dec 2026 and produced PR #1.
 
 ## Run a real match (customisable provider)
 
@@ -14,7 +14,7 @@ The provider is configuration, not code. Defaults to OpenAI; switch by changing 
 | --- | --- | --- | --- |
 | OpenAI | `openai` | `gpt-4o-mini` | `OPENAI_API_KEY` |
 | Anthropic | `anthropic` | `claude-haiku-4-5` | `ANTHROPIC_API_KEY` |
-| Google Gemini | `gemini` | `gemini-2.5-flash` | `GOOGLE_API_KEY` |
+| Google Gemini | `gemini` | `gemini-3.5-flash-lite` | `GOOGLE_API_KEY` |
 
 1. Repo **Settings → Secrets and variables → Actions**: add the secret for your provider (e.g. `OPENAI_API_KEY`). Optionally add variables `ARENA_PROVIDER` / `ARENA_MODEL` to change the defaults permanently.
 2. **Actions → "Agent Arena — real LangGraph match" → Run workflow** (provider/model inputs override the variables for that run).
