@@ -117,6 +117,29 @@ pre{white-space:pre-wrap;line-height:1.6;font-family:ui-monospace,monospace;font
 .tech span{padding:7px 13px;border-radius:999px;border:1px solid #ffffff30;background:#ffffff0d;font-size:12.5px;font-weight:700;animation:floaty 6s ease-in-out infinite;animation-delay:calc(var(--i)*.35s)}
 footer{padding:46px 0 60px}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.55s}
+
+button:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
+.statusCard{margin:6px 0 18px;padding:18px;border-radius:20px;background:#17102add;border:1.5px solid #ffffff2e;backdrop-filter:blur(12px);position:sticky;top:10px;z-index:20;box-shadow:0 16px 50px #0008}
+.statusTop{display:flex;gap:14px;align-items:center}
+.spinner{width:42px;height:42px;flex:0 0 42px;border-radius:50%;border:5px solid #ffffff2a;border-top-color:#5eead4;border-right-color:var(--outfit);animation:spin .8s linear infinite;display:none}
+.statusCard.running .spinner{display:block}
+@keyframes spin{to{rotate:360deg}}
+.statusCard h3{margin:0;font-size:20px}.statusCard p{margin:4px 0 0;color:#d8ccff;line-height:1.45}
+.doNow{font-weight:900;color:#fde68a!important}
+.loadBar{height:12px;border-radius:99px;background:#ffffff20;overflow:hidden;margin:14px 0 8px}
+.loadBar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--outfit),#fbbf24,#5eead4);transition:width .5s var(--spring)}
+.loadMeta{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#c9bdf5;font-weight:700}
+.steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.steps li{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:12px;background:#ffffff0d;color:#bdb0e8;font-weight:750}
+.steps .ico{width:24px;height:24px;flex:0 0 24px;display:grid;place-items:center;border-radius:50%;border:2px solid #ffffff35;font-size:13px}
+.steps li.active{color:#fff;background:#ffffff1c;outline:1.5px solid var(--outfit)}
+.steps li.active .ico{border-color:#ffffff30;border-top-color:#5eead4;animation:spin .8s linear infinite;color:transparent}
+.steps li.done{color:#5eead4}.steps li.done .ico{border-color:#5eead4}
+.steps li.error{color:#fda4af}.steps li.error .ico{border-color:#fda4af}
+.readyBanner{display:none;margin:14px 0;padding:16px;border-radius:18px;background:linear-gradient(90deg,#134e4acc,#581c87cc);border:1.5px solid #5eead4;text-align:center}
+.readyBanner.show{display:block}.readyBanner b{font-size:22px;display:block;margin-bottom:10px}
+.bigPlay{font-size:19px;padding:16px 28px;width:100%}
+@media(max-width:640px){.statusCard{top:6px;padding:14px}.statusCard h3{font-size:18px}.agents{padding:14px 2px}.agent{padding:10px 14px}}
 @media (max-width:640px){.art{height:210px}.char{scale:.82}.stage{aspect-ratio:4/5;max-height:none}h1{font-size:54px}}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
@@ -159,9 +182,19 @@ footer{padding:46px 0 60px}
 <div class="agents" id="agents">
 <svg viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="egrad" x1="0" x2="1"><stop offset="0" stop-color="#ec4899"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><path class="energy" d="M10 28 C 180 2, 320 54, 500 28 S 830 2, 990 28"/></svg>
 </div>
-<p id="status" class="small" role="status">Waiting for your scene…</p>
+<section class="statusCard" id="statusCard" aria-live="polite">
+<div class="statusTop"><div class="spinner" aria-hidden="true"></div><div>
+<h3 id="statusTitle">Ready when you are</h3>
+<p id="status">Fill the character + scene above, then press “Direct this scene”.</p>
+<p class="doNow" id="doNow">👉 Your move: press 🎬 Direct this scene</p></div></div>
+<div class="loadBar" role="progressbar" aria-label="Scene progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loadBarWrap"><i id="loadBar"></i></div>
+<div class="loadMeta"><span id="loadPct">0% · not started</span><span id="elapsed"></span></div>
+<ol class="steps" id="steps"></ol>
+<div class="row" style="margin-top:12px"><button class="ghost" id="retryRun" style="display:none">↻ Retry</button></div>
+</section>
 
 <h2 class="reveal" id="animatic"><span class="no">04</span> Animatic player</h2>
+<div class="readyBanner" id="readyBanner"><b>🎉 Your scene is ready!</b><button class="bigPlay" id="bigPlay">▶ Play your animatic</button><p class="small">Sound on for voices. Panels + script are below.</p></div>
 <div class="stage reveal" id="stage">
 <div class="art kenburns" id="stageArt"></div><div class="burst"></div>
 <div class="shotTag" id="shotTag">Press play — demo scene loaded</div>
@@ -239,8 +272,8 @@ panels:[{shot:'Wide establishing',caption:`${n} silhouetted on the sky-train roo
 {shot:'Close-up',caption:'The glowing letter pulses in time with a heartbeat.',dialogue:'No pressure, right?'},
 {shot:'Action beat',caption:`${n} leaps between carriages as sparks trail behind.`,dialogue:'Hold on—!'},
 {shot:'Emotional turn',caption:'The last station flickers; the letter opens into light.',dialogue:"Then I'll deliver it to the sky itself."}]}}
-async function gemini(prompt){const key=$('key').value.trim();const model='gemini-3.5-flash-lite';
-const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:1400,responseMimeType:'application/json'}})});
+async function gemini(prompt,signal){const key=$('key').value.trim();const model='gemini-3.5-flash-lite';
+const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{maxOutputTokens:1400,responseMimeType:'application/json'}})});
 if(!r.ok)throw new Error('Gemini '+r.status);const d=await r.json();return JSON.parse(d.candidates[0].content.parts[0].text)}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function renderPanels(data){panelsData=data.panels;
@@ -252,21 +285,64 @@ document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>showPanel(+b.data
 document.querySelectorAll('#panels .panel').forEach(p=>p.onclick=()=>showPanel(+p.dataset.i,true));};
 if(document.startViewTransition&&!reduced)document.startViewTransition(paint);else paint();
 showPanel(0,false);}
-async function direct(){AGENTS.forEach(a=>$('ag-'+a).className='agent');
-const set=async(a,msg)=>{$('ag-'+a).classList.add('on');$('status').textContent=msg;await sleep(620);$('ag-'+a).classList.remove('on');$('ag-'+a).classList.add('done')};
-let data,real=false;
-try{if($('key').value.trim()){await set('Script','Script agent writing with Gemini (real call, cap $'+$('budget').value+')…');
-data=await gemini(`You are an anime director. Original characters only, no existing IP. Character: ${$('name').value}, ${$('arch').value}, traits ${$('traits').value}, mood ${$('mood').value}. Scene: ${$('scene').value}. Return JSON only: {"script":"short script with dialogue","panels":[{"shot":"","caption":"","dialogue":""}]} with exactly 4 panels.`);
-real=true;await set('Storyboard','Storyboard agent locking 4 panels…');
-}else{await set('Script','Recorded demo script…');data=demoData();await set('Storyboard','Recorded demo storyboard…');}
-}catch(e){$('status').textContent='Real call failed ('+e.message+') — falling back to recorded demo, labelled as such.';data=demoData();}
-await set('Visual','Visual agent animating panels in-browser…');renderPanels(data);$('script').textContent=data.script;
-await set('Voice','Voice agent casting device speech synthesis…');await set('Edit','Edit agent assembling animatic + production pack…');
-current={character:{name:$('name').value,archetype:$('arch').value,traits:$('traits').value,mood:$('mood').value},scene:$('scene').value,mode:real?'real-gemini-byok':'recorded-demo',...data,at:new Date().toISOString()};
-$('packPreview').textContent=JSON.stringify(current,null,2).slice(0,1200)+'…';
-$('status').textContent=real?'Done — real Gemini script + storyboard. Press ▶ Play animatic.':'Done — recorded demo (add a Gemini key for a real script). Press ▶ Play animatic.';
-const g=JSON.parse(localStorage.getItem('animeverse')||'[]');g.unshift(current);localStorage.setItem('animeverse',JSON.stringify(g.slice(0,12)));renderGallery();
-$('animatic').scrollIntoView({behavior:reduced?'auto':'smooth',block:'start'});}
+/* ---- status / loader system ---- */
+const STEP_INFO={Script:'Writing the script',Storyboard:'Planning 4 storyboard panels',Visual:'Animating the panels',Voice:'Preparing voices',Edit:'Assembling your animatic'};
+let runStarted=0,elapsedTimer=null,running=false;
+$('steps').innerHTML=AGENTS.map(a=>`<li id="step-${a}"><span class="ico">•</span><span>${a} — ${STEP_INFO[a]}</span><span style="margin-left:auto" class="stepState">waiting</span></li>`).join('');
+function setProgress(pct,label){$('loadBar').style.width=pct+'%';$('loadBarWrap').setAttribute('aria-valuenow',pct);$('loadPct').textContent=pct+'% · '+label}
+function stepState(a,state,note){const li=$('step-'+a),ag=$('ag-'+a);li.className=state==='waiting'?'':state;
+li.querySelector('.ico').textContent=state==='done'?'✓':state==='error'?'!':state==='active'?'◌':'•';
+li.querySelector('.stepState').textContent=note||state;
+ag.className='agent'+(state==='active'?' on':state==='done'?' done':'');}
+function status(title,msg,doNow){$('statusTitle').textContent=title;$('status').textContent=msg;$('doNow').textContent=doNow}
+function tickElapsed(){$('elapsed').textContent=runStarted?('⏱ '+Math.floor((Date.now()-runStarted)/1000)+'s elapsed'):''}
+async function runStep(a,pct,msg,work){stepState(a,'active','working…');setProgress(pct,STEP_INFO[a]+'…');
+status('Working: '+STEP_INFO[a]+'…',msg,'👉 Just wait — no need to tap anything. Next: '+(AGENTS[AGENTS.indexOf(a)+1]?STEP_INFO[AGENTS[AGENTS.indexOf(a)+1]]:'your animatic 🎉'));
+try{const out=await work();stepState(a,'done','done ✓');return out}
+catch(e){stepState(a,'error','failed');throw e}}
+function validData(d){if(!d||typeof d.script!=='string'||!Array.isArray(d.panels)||!d.panels.length)throw new Error('Model returned an incomplete scene');
+d.panels=d.panels.slice(0,4).map((p,i)=>({shot:String(p.shot||('Panel '+(i+1))),caption:String(p.caption||''),dialogue:String(p.dialogue||p.caption||'')}));return d}
+async function direct(){if(running)return;running=true;runStarted=Date.now();tickElapsed();
+clearInterval(elapsedTimer);elapsedTimer=setInterval(tickElapsed,500);
+$('statusCard').classList.add('running');$('retryRun').style.display='none';$('readyBanner').classList.remove('show');
+$('run').disabled=true;$('run').textContent='⏳ Directing… please wait';$('playAnim').disabled=true;
+AGENTS.forEach(a=>stepState(a,'waiting'));setProgress(2,'starting');
+$('statusCard').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});
+let data,real=false,fallbackNote='';
+try{
+ if($('key').value.trim()){
+  data=await runStep('Script',18,'Calling Gemini for your script + storyboard (1 capped call, cap $'+$('budget').value+'). This usually takes 5–20 seconds.',async()=>{
+   const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),45000);
+   try{return validData(await gemini(`You are an anime director. Original characters only, no existing IP. Character: ${$('name').value}, ${$('arch').value}, traits ${$('traits').value}, mood ${$('mood').value}. Scene: ${$('scene').value}. Return JSON only: {"script":"short script with dialogue","panels":[{"shot":"","caption":"","dialogue":""}]} with exactly 4 panels.`,ctrl.signal))}
+   finally{clearTimeout(to)}});
+  real=true;
+  await runStep('Storyboard',42,'Locking your 4 panels: shots, captions and dialogue.',async()=>sleep(450));
+ }else{
+  data=await runStep('Script',18,'No key added, so the clearly-labelled recorded demo script is loading.',async()=>{await sleep(500);return validData(demoData())});
+  await runStep('Storyboard',42,'Loading the recorded demo storyboard (4 panels).',async()=>sleep(450));
+ }
+}catch(e){fallbackNote='Real call failed ('+(e.name==='AbortError'?'timed out after 45s':e.message)+') — using the recorded demo instead, labelled as such.';
+ status('Switching to demo',fallbackNote,'👉 Just wait — finishing with the demo scene.');data=validData(demoData());real=false;
+ stepState('Script','done','demo ✓');stepState('Storyboard','done','demo ✓');await sleep(600)}
+try{
+ await runStep('Visual',64,'Animating panel 1/4 → 4/4 in your browser (art, camera moves, subtitles).',async()=>{
+  for(let i=0;i<data.panels.length;i++){status('Working: Animating panels…','Animating panel '+(i+1)+'/'+data.panels.length+' — '+data.panels[i].shot,'👉 Just wait — almost there.');await sleep(380)}
+  renderPanels(data);$('script').textContent=data.script});
+ await runStep('Voice',84,'Preparing voices with your device speech synthesis. Nothing is uploaded.',async()=>sleep(500));
+ await runStep('Edit',96,'Assembling the animatic, production pack and gallery entry.',async()=>sleep(500));
+ current={character:{name:$('name').value,archetype:$('arch').value,traits:$('traits').value,mood:$('mood').value},scene:$('scene').value,mode:real?'real-gemini-byok':'recorded-demo',...data,at:new Date().toISOString()};
+ $('packPreview').textContent=JSON.stringify(current,null,2).slice(0,1200)+'…';
+ const g=JSON.parse(localStorage.getItem('animeverse')||'[]');g.unshift(current);localStorage.setItem('animeverse',JSON.stringify(g.slice(0,12)));renderGallery();
+ setProgress(100,'done');$('statusCard').classList.remove('running');
+ status('🎉 Your scene is ready!',(real?'Real Gemini script + storyboard. ':'Recorded demo (add a Gemini key for a real script). ')+fallbackNote,'👉 Your move: press ▶ Play your animatic below.');
+ $('readyBanner').classList.add('show');$('playAnim').disabled=false;
+ setTimeout(()=>$('readyBanner').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'}),350);
+}catch(e){$('statusCard').classList.remove('running');setProgress(0,'stopped');
+ status('Something went wrong',e.message+'. Your inputs are safe — nothing was charged beyond any completed model call.','👉 Your move: press ↻ Retry.');
+ $('retryRun').style.display='';$('playAnim').disabled=false}
+finally{running=false;clearInterval(elapsedTimer);tickElapsed();$('run').disabled=false;$('run').textContent='🎬 Direct this scene'}}
+$('retryRun').onclick=direct;
+$('bigPlay').onclick=()=>{playFrom(0);$('stage').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'})};
 /* animatic player */
 let playing=false,muted=false,curPanel=0,playToken=0;
 function showPanel(i,cut=true){if(!panelsData.length)return;curPanel=i;const p=panelsData[i];
