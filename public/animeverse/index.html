@@ -119,7 +119,11 @@ footer{padding:46px 0 60px}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.55s}
 
 button:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
-.statusCard{margin:6px 0 18px;padding:18px;border-radius:20px;background:#17102add;border:1.5px solid #ffffff2e;backdrop-filter:blur(12px);position:sticky;top:10px;z-index:20;box-shadow:0 16px 50px #0008}
+.statusCard{margin:6px 0 14px;padding:16px;border-radius:18px;background:#17102add;border:1.5px solid #ffffff2e;position:relative;box-shadow:0 10px 30px #0006}
+.statusCard.collapsed{padding:12px 16px}.statusCard.collapsed .steps,.statusCard.collapsed .loadBar,.statusCard.collapsed .loadMeta,.statusCard.collapsed #status,.statusCard.collapsed .spinner{display:none!important}
+.statusCard .dismiss{position:absolute;top:8px;right:10px;padding:4px 10px;font-size:13px;background:transparent;border:1px solid #ffffff33;color:#c9bdf5;border-radius:999px}
+body.playing .statusCard,body.playing .agents,body.playing #tech,body.playing .readyBanner{display:none!important}
+body.playing .stage{outline-color:#5eead4}
 .statusTop{display:flex;gap:14px;align-items:center}
 .spinner{width:42px;height:42px;flex:0 0 42px;border-radius:50%;border:5px solid #ffffff2a;border-top-color:#5eead4;border-right-color:var(--outfit);animation:spin .8s linear infinite;display:none}
 .statusCard.running .spinner{display:block}
@@ -139,8 +143,8 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
 .readyBanner{display:none;margin:14px 0;padding:16px;border-radius:18px;background:linear-gradient(90deg,#134e4acc,#581c87cc);border:1.5px solid #5eead4;text-align:center}
 .readyBanner.show{display:block}.readyBanner b{font-size:22px;display:block;margin-bottom:10px}
 .bigPlay{font-size:19px;padding:16px 28px;width:100%}
-@media(max-width:640px){.statusCard{top:6px;padding:14px}.statusCard h3{font-size:18px}.agents{padding:14px 2px}.agent{padding:10px 14px}}
-@media (max-width:640px){.art{height:210px}.char{scale:.82}.stage{aspect-ratio:4/5;max-height:none}h1{font-size:54px}}
+@media(max-width:640px){.statusCard{padding:14px}.statusCard h3{font-size:17px;padding-right:64px}.agents{padding:8px 2px;gap:6px}.agent{padding:7px 11px;font-size:13px}#tech,.pill{display:none}.lede{font-size:16px}.steps li{padding:7px 10px;font-size:14px}h2{margin:34px 0 14px}.thumbs{gap:6px}.thumb{padding:8px 2px;font-size:12px}}
+@media (max-width:640px){.art{height:210px}.char{scale:.82}.stage{aspect-ratio:16/11;max-height:none}h1{font-size:44px}}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
  #fx,.speedlines,.burst{display:none}
@@ -182,7 +186,8 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
 <div class="agents" id="agents">
 <svg viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="egrad" x1="0" x2="1"><stop offset="0" stop-color="#ec4899"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><path class="energy" d="M10 28 C 180 2, 320 54, 500 28 S 830 2, 990 28"/></svg>
 </div>
-<section class="statusCard" id="statusCard" aria-live="polite">
+<section class="statusCard collapsed" id="statusCard" aria-live="polite">
+<button class="dismiss" id="dismissStatus" type="button">Hide ✕</button>
 <div class="statusTop"><div class="spinner" aria-hidden="true"></div><div>
 <h3 id="statusTitle">Ready when you are</h3>
 <p id="status">Fill the character + scene above, then press “Direct this scene”.</p>
@@ -304,7 +309,7 @@ function validData(d){if(!d||typeof d.script!=='string'||!Array.isArray(d.panels
 d.panels=d.panels.slice(0,4).map((p,i)=>({shot:String(p.shot||('Panel '+(i+1))),caption:String(p.caption||''),dialogue:String(p.dialogue||p.caption||'')}));return d}
 async function direct(){if(running)return;running=true;runStarted=Date.now();tickElapsed();
 clearInterval(elapsedTimer);elapsedTimer=setInterval(tickElapsed,500);
-$('statusCard').classList.add('running');$('retryRun').style.display='none';$('readyBanner').classList.remove('show');
+$('statusCard').style.display='';$('statusCard').classList.remove('collapsed');$('statusCard').classList.add('running');document.body.classList.remove('playing');$('retryRun').style.display='none';$('readyBanner').classList.remove('show');
 $('run').disabled=true;$('run').textContent='⏳ Directing… please wait';$('playAnim').disabled=true;
 AGENTS.forEach(a=>stepState(a,'waiting'));setProgress(2,'starting');
 $('statusCard').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});
@@ -333,15 +338,16 @@ try{
  current={character:{name:$('name').value,archetype:$('arch').value,traits:$('traits').value,mood:$('mood').value},scene:$('scene').value,mode:real?'real-gemini-byok':'recorded-demo',...data,at:new Date().toISOString()};
  $('packPreview').textContent=JSON.stringify(current,null,2).slice(0,1200)+'…';
  const g=JSON.parse(localStorage.getItem('animeverse')||'[]');g.unshift(current);localStorage.setItem('animeverse',JSON.stringify(g.slice(0,12)));renderGallery();
- setProgress(100,'done');$('statusCard').classList.remove('running');
+ setProgress(100,'done');$('statusCard').classList.remove('running');$('statusCard').classList.add('collapsed');
  status('🎉 Your scene is ready!',(real?'Real Gemini script + storyboard. ':'Recorded demo (add a Gemini key for a real script). ')+fallbackNote,'👉 Your move: press ▶ Play your animatic below.');
  $('readyBanner').classList.add('show');$('playAnim').disabled=false;
  setTimeout(()=>$('readyBanner').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'}),350);
-}catch(e){$('statusCard').classList.remove('running');setProgress(0,'stopped');
+}catch(e){setProgress(0,'stopped');
  status('Something went wrong',e.message+'. Your inputs are safe — nothing was charged beyond any completed model call.','👉 Your move: press ↻ Retry.');
  $('retryRun').style.display='';$('playAnim').disabled=false}
-finally{running=false;clearInterval(elapsedTimer);tickElapsed();$('run').disabled=false;$('run').textContent='🎬 Direct this scene'}}
+finally{running=false;$('statusCard').classList.remove('running');clearInterval(elapsedTimer);elapsedTimer=null;tickElapsed();$('run').disabled=false;$('run').textContent='🎬 Direct this scene';$('playAnim').disabled=false}}
 $('retryRun').onclick=direct;
+$('dismissStatus').onclick=()=>{$('statusCard').style.display='none'};
 $('bigPlay').onclick=()=>{playFrom(0);$('stage').scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'})};
 /* animatic player */
 let playing=false,muted=false,curPanel=0,playToken=0;
@@ -357,7 +363,7 @@ function lightWords(dur){const words=[...$('subtitle').querySelectorAll('.w')];i
 words.forEach((w,i)=>setTimeout(()=>w.classList.add('lit'),dur*i/words.length));}
 async function playFrom(start){if(!panelsData.length)renderPanels(demoData());
 playing=true;const token=++playToken;$('playAnim').textContent='▶ Playing…';
-for(let i=start;i<panelsData.length;i++){if(!playing||token!==playToken)return;showPanel(i);
+for(let i=start;i<panelsData.length;i++){if(!playing||token!==playToken){document.body.classList.remove('playing');return}showPanel(i);
 const line=panelsData[i].dialogue||panelsData[i].caption;
 const est=Math.max(2200,line.length*95);
 $('progBar').style.transition=`width ${est}ms linear`;$('progBar').style.width=((i+1)/panelsData.length*100)+'%';
@@ -365,9 +371,9 @@ lightWords(est*.85);
 await new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;res()}};
 if(!muted&&'speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(line);u.rate=.96;u.pitch=1.08;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);setTimeout(fin,est+1600);}
 else setTimeout(fin,est);});}
-playing=false;$('playAnim').textContent='↻ Replay animatic';}
+playing=false;document.body.classList.remove('playing');$('playAnim').textContent='↻ Replay animatic';}
 $('playAnim').onclick=()=>playFrom(playing?curPanel:0);
-$('pauseAnim').onclick=()=>{playing=false;playToken++;speechSynthesis?.cancel();$('playAnim').textContent='▶ Play animatic'};
+$('pauseAnim').onclick=()=>{playing=false;playToken++;document.body.classList.remove('playing');speechSynthesis?.cancel();$('playAnim').textContent='▶ Play animatic'};
 $('muteAnim').onclick=e=>{muted=!muted;if(muted)speechSynthesis?.cancel();e.target.textContent=muted?'🔇 Voice off':'🔊 Voice on'};
 function renderGallery(){const g=JSON.parse(localStorage.getItem('animeverse')||'[]');
 if(g.length)$('galleryGrid').innerHTML=g.map(s=>`<section class="card reveal in"><b>${esc(s.character.name)}</b> · ${esc(s.mode)}<p>${esc(s.scene)}</p><p class="small">${new Date(s.at).toLocaleString()}</p></section>`).join('')}
